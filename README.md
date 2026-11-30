@@ -17,10 +17,11 @@
 | `subj` | メール下書き作成時の件名 | `?subj=情報処理_第5回出席` |
 | `code` | 出席コード欄の初期値 | `?code=1234` |
 | `ext` | `ext=1` を指定すると「追加の情報を含める」チェックを推奨する案内を表示 | `?ext=1` |
+| `lang` | 初期表示言語を指定（`ja` または `en`）。未指定時はブラウザ言語から自動判定 | `?lang=en` |
 
 組み合わせ例:
 ```text
-https://<user>.github.io/<repo>/?to=prof@example.ac.jp&subj=情報処理出席&code=2026A&ext=1
+https://<user>.github.io/<repo>/?to=prof@example.ac.jp&subj=情報処理出席&code=2026A&ext=1&lang=ja
 ```
 
 ---

@@ -92,6 +92,39 @@ describe('utils', () => {
     expect(body).toContain('未取得 (denied)');
     expect(body).toContain('FP1.abc.def');
   });
+
+  it('parses ?lang=en / ?lang=ja and builds English mail body and mailto URL', () => {
+    expect(parseUrlParams('?lang=en').lang).toBe('en');
+    expect(parseUrlParams('?lang=JA').lang).toBe('ja');
+
+    const urlEn = buildMailtoUrl(
+      {
+        to: 'prof@example.ac.jp',
+        subj: '',
+        sid: '26A1234',
+        cd: 'CS101',
+        ts: 1764462000,
+        gpsSt: 'ok',
+        token: 'FP1.abc.def',
+      },
+      'en'
+    );
+    expect(urlEn).toContain(encodeURIComponent('Attendance (26A1234)'));
+
+    const bodyEn = buildMailBody(
+      {
+        sid: '26A1234',
+        cd: '',
+        ts: 1764462000,
+        gpsSt: 'timeout',
+        token: 'FP1.abc.def',
+      },
+      'en'
+    );
+    expect(bodyEn).toContain('Student ID: 26A1234');
+    expect(bodyEn).toContain('Location (GPS): Unavailable (timeout)');
+    expect(bodyEn).toContain('--- Attendance Fingerprint ---');
+  });
 });
 
 describe('collectGps hang protection', () => {

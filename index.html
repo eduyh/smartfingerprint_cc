@@ -8,15 +8,23 @@
   <body>
     <main class="container">
       <header class="header">
-        <h1>出席確認コード発行</h1>
-        <p class="subtitle">現在地・時刻・端末情報から出席確認用のフィンガープリントを発行します。</p>
+        <div class="header-row">
+          <h1 data-i18n="headerTitle">出席確認コード発行</h1>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button id="lang-ja-btn" type="button" class="lang-btn active">日本語</button>
+            <button id="lang-en-btn" type="button" class="lang-btn">EN</button>
+          </div>
+        </div>
+        <p class="subtitle" data-i18n="headerSubtitle">
+          現在地・時刻・端末情報から出席確認用のフィンガープリントを発行します。
+        </p>
       </header>
 
       <div id="inapp-warning" class="banner banner-warn hidden" role="alert">
-        <strong>標準ブラウザで開くことを推奨します</strong>
+        <strong data-i18n="inappTitle">標準ブラウザで開くことを推奨します</strong>
         <p>
-          LINE などのアプリ内ブラウザでは、位置情報の取得や端末情報の保存が正常に動作しない場合があります。右上のメニュー等から
-          <strong>Safari</strong> または <strong>Chrome</strong> で開き直してください。
+          <span data-i18n="inappBodyBefore">LINE などのアプリ内ブラウザでは、位置情報の取得や端末情報の保存が正常に動作しない場合があります。右上のメニュー等から </span>
+          <strong>Safari</strong><span data-i18n="inappBodyMid"> または </span><strong>Chrome</strong><span data-i18n="inappBodyAfter"> で開き直してください。</span>
         </p>
       </div>
 
@@ -24,7 +32,8 @@
         <form id="issue-form" novalidate>
           <div class="field">
             <label for="student-id">
-              学籍番号 <span class="badge-req">必須</span>
+              <span data-i18n="studentIdLabel">学籍番号</span>
+              <span class="badge-req" data-i18n="badgeReq">必須</span>
             </label>
             <input
               id="student-id"
@@ -33,14 +42,16 @@
               autocomplete="username"
               autocapitalize="characters"
               placeholder="例: 26A1234"
+              data-i18n-placeholder="studentIdPlaceholder"
               required
             />
-            <p class="hint">入力した学籍番号は次回以降のためブラウザに保存されます。</p>
+            <p class="hint" data-i18n="studentIdHint">入力した学籍番号は次回以降のためブラウザに保存されます。</p>
           </div>
 
           <div class="field">
             <label for="class-code">
-              出席コード <span class="badge-opt">任意</span>
+              <span data-i18n="classCodeLabel">出席コード</span>
+              <span class="badge-opt" data-i18n="badgeOpt">任意</span>
             </label>
             <input
               id="class-code"
@@ -48,18 +59,19 @@
               type="text"
               autocapitalize="characters"
               placeholder="教員から指示がある場合のみ入力"
+              data-i18n-placeholder="classCodePlaceholder"
             />
           </div>
 
           <div class="field ext-box">
-            <div id="ext-recommended-note" class="ext-rec hidden">
+            <div id="ext-recommended-note" class="ext-rec hidden" data-i18n="extRecommendedNote">
               この講義では「追加の情報を含める」をオンにして発行するよう案内されています。
             </div>
             <label class="checkbox-label" for="ext-checkbox">
               <input id="ext-checkbox" type="checkbox" />
-              <span>追加の情報を含める（端末特性ハッシュ）</span>
+              <span data-i18n="extCheckboxLabel">追加の情報を含める（端末特性ハッシュ）</span>
             </label>
-            <p class="hint">通常はオフです。教員の指示がある講義のみオンにしてください。</p>
+            <p class="hint" data-i18n="extHint">通常はオフです。教員の指示がある講義のみオンにしてください。</p>
           </div>
 
           <p id="form-error" class="error-text hidden" role="alert"></p>
@@ -73,6 +85,7 @@
             type="button"
             class="btn btn-outline btn-sm hidden"
             style="margin-top: 8px"
+            data-i18n="skipGpsBtn"
           >
             位置情報なしで今すぐ発行する
           </button>
@@ -81,14 +94,14 @@
 
       <section id="result-section" class="card hidden" aria-live="polite">
         <div class="result-header">
-          <h2>発行結果</h2>
-          <span id="restored-badge" class="badge-restored hidden">直近の発行を復元</span>
+          <h2 data-i18n="resultTitle">発行結果</h2>
+          <span id="restored-badge" class="badge-restored hidden" data-i18n="restoredBadge">直近の発行を復元</span>
         </div>
 
         <div id="gps-warning" class="banner banner-danger hidden" role="alert">
           <strong id="gps-warning-title">位置情報（GPS）を取得できませんでした</strong>
           <p id="gps-warning-detail"></p>
-          <button id="retry-gps-btn" type="button" class="btn btn-secondary btn-sm">
+          <button id="retry-gps-btn" type="button" class="btn btn-secondary btn-sm" data-i18n="retryGpsBtn">
             位置情報を許可して再発行する
           </button>
         </div>
@@ -96,18 +109,24 @@
         <div id="result-meta" class="meta-grid"></div>
 
         <div class="token-box">
-          <label for="token-output" class="token-label">発行されたフィンガープリント</label>
-          <textarea id="token-output" readonly rows="4" aria-label="発行されたフィンガープリント"></textarea>
+          <label for="token-output" class="token-label" data-i18n="tokenLabel">発行されたフィンガープリント</label>
+          <textarea
+            id="token-output"
+            readonly
+            rows="4"
+            aria-label="発行されたフィンガープリント"
+            data-i18n-aria="tokenAriaLabel"
+          ></textarea>
         </div>
 
         <div class="actions">
-          <a id="mailto-btn" href="#" class="btn btn-primary btn-lg">
+          <a id="mailto-btn" href="#" class="btn btn-primary btn-lg" data-i18n="mailtoBtn">
             メール下書きを作成
           </a>
-          <button id="copy-token-btn" type="button" class="btn btn-secondary">
+          <button id="copy-token-btn" type="button" class="btn btn-secondary" data-i18n="copyTokenBtn">
             フィンガープリントをコピー（Forms / Moodle用）
           </button>
-          <button id="copy-mail-btn" type="button" class="btn btn-outline">
+          <button id="copy-mail-btn" type="button" class="btn btn-outline" data-i18n="copyMailBtn">
             メール本文ごとコピー（Webメール用）
           </button>
         </div>
@@ -116,24 +135,24 @@
 
       <section id="history-section" class="card hidden">
         <div class="history-header">
-          <h2>直近の発行履歴（最大5件）</h2>
-          <button id="clear-history-btn" type="button" class="link-btn">履歴を消去</button>
+          <h2 data-i18n="historyTitle">直近の発行履歴（最大5件）</h2>
+          <button id="clear-history-btn" type="button" class="link-btn" data-i18n="clearHistoryBtn">履歴を消去</button>
         </div>
-        <p class="hint">ページを閉じても直近の発行結果はここに残ります。タップすると上の欄に読み込みます。</p>
+        <p class="hint" data-i18n="historyHint">ページを閉じても直近の発行結果はここに残ります。タップすると上の欄に読み込みます。</p>
         <ul id="history-list" class="history-list"></ul>
       </section>
 
       <footer class="privacy-footer">
-        <h3>取得する情報とプライバシーについて</h3>
+        <h3 data-i18n="privacyTitle">取得する情報とプライバシーについて</h3>
         <ul>
           <li>
-            <strong>取得する情報</strong>: 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。
+            <strong data-i18n="privacyItem1Label">取得する情報</strong><span data-i18n="privacyItem1Body">: 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。</span>
           </li>
           <li>
-            <strong>利用目的</strong>: 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。
+            <strong data-i18n="privacyItem2Label">利用目的</strong><span data-i18n="privacyItem2Body">: 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。</span>
           </li>
           <li>
-            <strong>送信先</strong>: このページは外部サーバーへデータを一切送信しません。生成されたコードは、あなた自身のメール下書きまたはフォーム入力を通じて提出されます。
+            <strong data-i18n="privacyItem3Label">送信先</strong><span data-i18n="privacyItem3Body">: このページは外部サーバーへデータを一切送信しません。生成されたコードは、あなた自身のメール下書きまたはフォーム入力を通じて提出されます。</span>
           </li>
         </ul>
       </footer>
@@ -142,20 +161,20 @@
     <!-- 追加情報同意モーダル -->
     <div id="ext-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ext-modal-title">
       <div class="modal-card">
-        <h2 id="ext-modal-title">「追加の情報を含める」の確認</h2>
+        <h2 id="ext-modal-title" data-i18n="modalTitle">「追加の情報を含める」の確認</h2>
         <p>
-          この設定を有効にすると、重複発行や不正対策のため、通常の項目に加えて以下の情報から生成した<strong>識別用ハッシュ値</strong>をフィンガープリントに含めます。
+          <span data-i18n="modalIntroBefore">この設定を有効にすると、重複発行や不正対策のため、通常の項目に加えて以下の情報から生成した</span><strong data-i18n="modalIntroStrong">識別用ハッシュ値</strong><span data-i18n="modalIntroAfter">をフィンガープリントに含めます。</span>
         </p>
         <ul>
-          <li>画面解像度・ピクセル比・タイムゾーン・言語・CPUコア数等の端末仕様</li>
-          <li>ブラウザの描画特性（Canvas / WebGL）から算出したハッシュ値</li>
+          <li data-i18n="modalBullet1">画面解像度・ピクセル比・タイムゾーン・言語・CPUコア数等の端末仕様</li>
+          <li data-i18n="modalBullet2">ブラウザの描画特性（Canvas / WebGL）から算出したハッシュ値</li>
         </ul>
-        <p class="modal-note">
+        <p class="modal-note" data-i18n="modalNote">
           ※ この情報は出席確認・不正防止のみに利用され、このサイトから外部サーバーへ送信されることはありません。
         </p>
         <div class="modal-actions">
-          <button id="ext-cancel-btn" type="button" class="btn btn-outline">キャンセル</button>
-          <button id="ext-confirm-btn" type="button" class="btn btn-primary">同意して有効にする</button>
+          <button id="ext-cancel-btn" type="button" class="btn btn-outline" data-i18n="modalCancel">キャンセル</button>
+          <button id="ext-confirm-btn" type="button" class="btn btn-primary" data-i18n="modalConfirm">同意して有効にする</button>
         </div>
       </div>
     </div>

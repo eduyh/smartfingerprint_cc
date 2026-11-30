@@ -1,3 +1,4 @@
+import type { Lang } from './i18n';
 import type { GpsStatus, HistoryEntry, UrlPresetParams } from './types';
 
 /**
@@ -16,13 +17,19 @@ export function parseUrlParams(search: string): UrlPresetParams {
   const rawSubj = params.get('subj') ?? '';
   const rawCode = params.get('code') ?? '';
   const rawExt = params.get('ext') ?? '';
+  const rawLang = (params.get('lang') ?? '').trim().toLowerCase();
 
-  return {
+  const result: UrlPresetParams = {
     to: rawTo.trim(),
     subj: rawSubj.trim(),
     code: normalizeInput(rawCode),
     ext: rawExt === '1' || rawExt.toLowerCase() === 'true',
   };
+
+  if (rawLang === 'ja' || rawLang === 'en') {
+    result.lang = rawLang;
+  }
+  return result;
 }
 
 export function formatTimestampJst(unixSec: number): string {
@@ -31,7 +38,21 @@ export function formatTimestampJst(unixSec: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-export function gpsStatusLabel(st: GpsStatus): string {
+export function gpsStatusLabel(st: GpsStatus, lang: Lang = 'ja'): string {
+  if (lang === 'en') {
+    switch (st) {
+      case 'ok':
+        return 'Obtained';
+      case 'denied':
+        return 'Permission denied';
+      case 'timeout':
+        return 'Timed out';
+      case 'unavailable':
+        return 'Location unavailable';
+      case 'unsupported':
+        return 'Not supported';
+    }
+  }
   switch (st) {
     case 'ok':
       return '取得成功';
@@ -46,14 +67,29 @@ export function gpsStatusLabel(st: GpsStatus): string {
   }
 }
 
-export function buildMailBody(entry: {
-  sid: string;
-  cd: string;
-  ts: number;
-  gpsSt: GpsStatus;
-  token: string;
-}): string {
-  const lines = [
+export function buildMailBody(
+  entry: {
+    sid: string;
+    cd: string;
+    ts: number;
+    gpsSt: GpsStatus;
+    token: string;
+  },
+  lang: Lang = 'ja'
+): string {
+  if (lang === 'en') {
+    return [
+      `Student ID: ${entry.sid}`,
+      `Attendance Code: ${entry.cd || '(None)'}`,
+      `Issued At: ${formatTimestampJst(entry.ts)}`,
+      `Location (GPS): ${entry.gpsSt === 'ok' ? 'Obtained' : `Unavailable (${entry.gpsSt})`}`,
+      '',
+      '--- Attendance Fingerprint ---',
+      entry.token,
+    ].join('\n');
+  }
+
+  return [
     `学籍番号: ${entry.sid}`,
     `出席コード: ${entry.cd || '(未入力)'}`,
     `発行日時: ${formatTimestampJst(entry.ts)}`,
@@ -61,35 +97,41 @@ export function buildMailBody(entry: {
     '',
     '--- 出席フィンガープリント ---',
     entry.token,
-  ];
-  return lines.join('\n');
+  ].join('\n');
 }
 
-export function buildMailtoUrl(params: {
-  to: string;
-  subj: string;
-  sid: string;
-  cd: string;
-  ts: number;
-  gpsSt: GpsStatus;
-  token: string;
-}): string {
+export function buildMailtoUrl(
+  params: {
+    to: string;
+    subj: string;
+    sid: string;
+    cd: string;
+    ts: number;
+    gpsSt: GpsStatus;
+    token: string;
+  },
+  lang: Lang = 'ja'
+): string {
   // メールアドレスの @ を壊さないよう宛先部分は空白・改行除去のみ行う
   const safeTo = params.to.replace(/[\r\n\s]/g, '');
-  const subject = params.subj || `出席確認 (${params.sid})`;
-  const body = buildMailBody(params).replace(/\n/g, '\r\n');
+  const defaultSubj = lang === 'en' ? `Attendance (${params.sid})` : `出席確認 (${params.sid})`;
+  const subject = params.subj || defaultSubj;
+  const body = buildMailBody(params, lang).replace(/\n/g, '\r\n');
 
   const encodedSubject = encodeURIComponent(subject);
   const encodedBody = encodeURIComponent(body);
   return `mailto:${safeTo}?subject=${encodedSubject}&body=${encodedBody}`;
 }
 
-export function entryToMailBody(entry: HistoryEntry): string {
-  return buildMailBody({
-    sid: entry.sid,
-    cd: entry.cd,
-    ts: entry.ts,
-    gpsSt: entry.gpsSt,
-    token: entry.token,
-  });
+export function entryToMailBody(entry: HistoryEntry, lang: Lang = 'ja'): string {
+  return buildMailBody(
+    {
+      sid: entry.sid,
+      cd: entry.cd,
+      ts: entry.ts,
+      gpsSt: entry.gpsSt,
+      token: entry.token,
+    },
+    lang
+  );
 }

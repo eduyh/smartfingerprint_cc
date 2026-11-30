@@ -9,6 +9,7 @@ import {
   collectReferenceFlags,
   isInAppBrowser,
 } from './collectors';
+import { detectInitialLang, saveLang, STUDENT_MESSAGES, type Lang } from './i18n';
 import {
   clearHistory,
   getOrCreateDeviceUuid,
@@ -35,6 +36,9 @@ function getEl<T extends HTMLElement>(id: string): T {
   if (!el) throw new Error(`Element #${id} not found`);
   return el as T;
 }
+
+const langJaBtn = getEl<HTMLButtonElement>('lang-ja-btn');
+const langEnBtn = getEl<HTMLButtonElement>('lang-en-btn');
 
 const inappWarning = getEl<HTMLDivElement>('inapp-warning');
 const form = getEl<HTMLFormElement>('issue-form');
@@ -70,9 +74,60 @@ const extCancelBtn = getEl<HTMLButtonElement>('ext-cancel-btn');
 const extConfirmBtn = getEl<HTMLButtonElement>('ext-confirm-btn');
 
 const preset = parseUrlParams(window.location.search);
+let currentLang: Lang = detectInitialLang(preset.lang);
 let currentEntry: HistoryEntry | null = null;
+let currentIsRestored = false;
 let isIssuing = false;
 let gpsAbortController: AbortController | null = null;
+
+function msg() {
+  return STUDENT_MESSAGES[currentLang];
+}
+
+function applyLanguage(lang: Lang): void {
+  currentLang = lang;
+  saveLang(lang);
+  const m = msg();
+
+  document.documentElement.lang = lang;
+  document.title = m.docTitle;
+  langJaBtn.classList.toggle('active', lang === 'ja');
+  langEnBtn.classList.toggle('active', lang === 'en');
+
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((node) => {
+    const key = node.dataset.i18n as keyof typeof m | undefined;
+    if (!key) return;
+    const val = m[key];
+    if (typeof val === 'string') {
+      node.textContent = val;
+    }
+  });
+
+  document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-i18n-placeholder]').forEach((node) => {
+    const key = node.dataset.i18nPlaceholder as keyof typeof m | undefined;
+    if (!key) return;
+    const val = m[key];
+    if (typeof val === 'string') {
+      node.placeholder = val;
+    }
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((node) => {
+    const key = node.dataset.i18nAria as keyof typeof m | undefined;
+    if (!key) return;
+    const val = m[key];
+    if (typeof val === 'string') {
+      node.setAttribute('aria-label', val);
+    }
+  });
+
+  issueBtnLabel.textContent = isIssuing ? m.issueBtnAcquiring : m.issueBtnIdle;
+
+  if (currentEntry) {
+    showResult(currentEntry, currentIsRestored);
+  }
+  renderHistory(loadHistory());
+}
 
 function initPage(): void {
   if (isInAppBrowser(navigator.userAgent)) {
@@ -91,14 +146,16 @@ function initPage(): void {
   }
 
   const history = loadHistory();
-  renderHistory(history);
   if (history.length > 0) {
-    showResult(history[0], true);
+    currentEntry = history[0];
+    currentIsRestored = true;
   }
+
+  applyLanguage(currentLang);
 }
 
-function showError(msg: string): void {
-  formError.textContent = msg;
+function showError(text: string): void {
+  formError.textContent = text;
   formError.classList.remove('hidden');
 }
 
@@ -108,15 +165,16 @@ function clearError(): void {
 }
 
 function gpsWarningAdvice(st: GpsStatus): string {
+  const adv = msg().gpsAdvice;
   switch (st) {
     case 'denied':
-      return '位置情報の権限が拒否されています。ブラウザ／OSの設定からこのサイトの位置情報を「許可」に変更し、「再発行する」を押してください。（このままでも未取得記録付きで提出できます）';
+      return adv.denied;
     case 'timeout':
-      return '屋内のため測位に時間がかかりタイムアウトしました。窓際等に移動して再試行するか、教員の指示に従いこのまま提出してください。';
+      return adv.timeout;
     case 'unavailable':
-      return '位置情報を取得できませんでした。端末の位置情報設定がオンになっているか確認してください。（このまま未取得記録付きで提出も可能です）';
+      return adv.unavailable;
     case 'unsupported':
-      return 'このブラウザは位置情報取得に対応していません。Safari または Chrome をお試しください。';
+      return adv.unsupported;
     default:
       return '';
   }
@@ -136,42 +194,47 @@ function createMetaItem(label: string, value: string, tone?: 'ok' | 'warn'): HTM
 }
 
 function showResult(entry: HistoryEntry, isRestored: boolean): void {
+  const m = msg();
   currentEntry = entry;
+  currentIsRestored = isRestored;
   resultSection.classList.remove('hidden');
   restoredBadge.classList.toggle('hidden', !isRestored);
   copyFeedback.textContent = '';
 
   if (entry.gpsSt !== 'ok') {
     gpsWarning.classList.remove('hidden');
-    gpsWarningTitle.textContent = `位置情報を取得できませんでした（${gpsStatusLabel(entry.gpsSt)}）`;
+    gpsWarningTitle.textContent = m.gpsWarningTitle(gpsStatusLabel(entry.gpsSt, currentLang));
     gpsWarningDetail.textContent = gpsWarningAdvice(entry.gpsSt);
   } else {
     gpsWarning.classList.add('hidden');
   }
 
   resultMeta.replaceChildren(
-    createMetaItem('学籍番号', entry.sid),
-    createMetaItem('発行日時', formatTimestampJst(entry.ts)),
+    createMetaItem(m.metaStudentId, entry.sid),
+    createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts)),
     createMetaItem(
-      '現在地 (GPS)',
+      m.metaGps,
       entry.gpsSt === 'ok' && entry.lat !== undefined && entry.lng !== undefined
-        ? `取得済（誤差 約${entry.acc ?? '?'}m）`
-        : `未取得（${entry.gpsSt}）`,
+        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
+        : m.gpsMissingWithCode(entry.gpsSt),
       entry.gpsSt === 'ok' ? 'ok' : 'warn'
     ),
-    createMetaItem('追加情報', entry.ext ? 'ON（含む）' : 'OFF')
+    createMetaItem(m.metaExt, entry.ext ? m.metaExtOn : m.metaExtOff)
   );
 
   tokenOutput.value = entry.token;
-  mailtoBtn.href = buildMailtoUrl({
-    to: preset.to,
-    subj: preset.subj,
-    sid: entry.sid,
-    cd: entry.cd,
-    ts: entry.ts,
-    gpsSt: entry.gpsSt,
-    token: entry.token,
-  });
+  mailtoBtn.href = buildMailtoUrl(
+    {
+      to: preset.to,
+      subj: preset.subj,
+      sid: entry.sid,
+      cd: entry.cd,
+      ts: entry.ts,
+      gpsSt: entry.gpsSt,
+      token: entry.token,
+    },
+    currentLang
+  );
 }
 
 function renderHistory(entries: HistoryEntry[]): void {
@@ -181,6 +244,7 @@ function renderHistory(entries: HistoryEntry[]): void {
     return;
   }
 
+  const m = msg();
   historySection.classList.remove('hidden');
   const nodes = entries.map((entry) => {
     const li = document.createElement('li');
@@ -200,8 +264,8 @@ function renderHistory(entries: HistoryEntry[]): void {
     sub.className = 'history-sub';
     sub.textContent =
       entry.gpsSt === 'ok'
-        ? `GPS取得済（誤差 約${entry.acc ?? '?'}m）`
-        : `GPS未取得（${entry.gpsSt}）`;
+        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
+        : m.gpsMissingWithCode(entry.gpsSt);
 
     btn.append(top, sub);
     btn.addEventListener('click', () => {
@@ -215,6 +279,7 @@ function renderHistory(entries: HistoryEntry[]): void {
 }
 
 async function copyText(text: string, label: string): Promise<void> {
+  const m = msg();
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       await navigator.clipboard.writeText(text);
@@ -228,15 +293,16 @@ async function copyText(text: string, label: string): Promise<void> {
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
-    copyFeedback.textContent = `${label}をコピーしました。`;
+    copyFeedback.textContent = m.copySuccess(label);
   } catch {
-    copyFeedback.textContent = '自動コピーに失敗しました。上の枠内を長押しして手動コピーしてください。';
+    copyFeedback.textContent = m.copyFailure;
   }
 }
 
 async function runIssue(): Promise<void> {
   if (isIssuing) return;
   clearError();
+  const m = msg();
 
   const sid = normalizeInput(studentIdInput.value);
   const cd = normalizeInput(classCodeInput.value);
@@ -244,13 +310,13 @@ async function runIssue(): Promise<void> {
   classCodeInput.value = cd;
 
   if (!sid) {
-    showError('学籍番号を入力してください。');
+    showError(m.errNoStudentId);
     studentIdInput.focus();
     return;
   }
 
   if (!SIGN_SECRET) {
-    showError('システム設定エラー：署名シークレットが設定されていません。管理者に連絡してください。');
+    showError(m.errNoSecret);
     return;
   }
 
@@ -261,8 +327,8 @@ async function runIssue(): Promise<void> {
   retryGpsBtn.disabled = true;
   skipGpsBtn.classList.add('hidden');
   skipGpsBtn.disabled = false;
-  issueBtnLabel.textContent = '現在地を取得中...';
-  statusText.textContent = 'GPS・端末情報を取得しています（最大数秒かかります）...';
+  issueBtnLabel.textContent = m.issueBtnAcquiring;
+  statusText.textContent = m.statusAcquiring;
   statusText.classList.remove('hidden');
 
   const controller = new AbortController();
@@ -283,7 +349,7 @@ async function runIssue(): Promise<void> {
         signal: controller.signal,
         onPhase: (phase) => {
           if (phase === 'low' && !controller.signal.aborted) {
-            statusText.textContent = '屋内等のため Wi-Fi / 基地局から再取得しています...';
+            statusText.textContent = msg().statusLowAcc;
           }
         },
       }),
@@ -294,7 +360,7 @@ async function runIssue(): Promise<void> {
 
     window.clearTimeout(skipTimer);
     skipGpsBtn.classList.add('hidden');
-    statusText.textContent = 'フィンガープリントを生成しています...';
+    statusText.textContent = msg().statusGenerating;
 
     const uid = getOrCreateDeviceUuid();
     const seq = incrementIssueSeq();
@@ -338,8 +404,8 @@ async function runIssue(): Promise<void> {
     showResult(entry, false);
     resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '発行処理中にエラーが発生しました。';
-    showError(msg);
+    const text = err instanceof Error ? err.message : msg().errGenericIssue;
+    showError(text);
   } finally {
     window.clearTimeout(skipTimer);
     gpsAbortController = null;
@@ -348,15 +414,17 @@ async function runIssue(): Promise<void> {
     retryGpsBtn.disabled = false;
     skipGpsBtn.classList.add('hidden');
     skipGpsBtn.disabled = false;
-    issueBtnLabel.textContent = 'フィンガープリントを発行する';
+    issueBtnLabel.textContent = msg().issueBtnIdle;
     statusText.classList.add('hidden');
   }
 }
 
+langJaBtn.addEventListener('click', () => applyLanguage('ja'));
+langEnBtn.addEventListener('click', () => applyLanguage('en'));
+
 // 「追加の情報を含める」をオンにするたびに確認モーダルを表示
 extCheckbox.addEventListener('change', () => {
   if (extCheckbox.checked) {
-    // 同意ボタンが押されるまではオフに戻してモーダルを開く
     extCheckbox.checked = false;
     extModal.classList.remove('hidden');
     extConfirmBtn.focus();
@@ -400,18 +468,18 @@ retryGpsBtn.addEventListener('click', () => {
 skipGpsBtn.addEventListener('click', () => {
   if (!gpsAbortController || gpsAbortController.signal.aborted) return;
   skipGpsBtn.disabled = true;
-  statusText.textContent = '位置情報なしでフィンガープリントを生成しています...';
+  statusText.textContent = msg().statusSkipping;
   gpsAbortController.abort();
 });
 
 copyTokenBtn.addEventListener('click', () => {
   if (!currentEntry) return;
-  void copyText(currentEntry.token, 'フィンガープリント');
+  void copyText(currentEntry.token, msg().labelToken);
 });
 
 copyMailBtn.addEventListener('click', () => {
   if (!currentEntry) return;
-  void copyText(entryToMailBody(currentEntry), 'メール本文');
+  void copyText(entryToMailBody(currentEntry, currentLang), msg().labelMailBody);
 });
 
 clearHistoryBtn.addEventListener('click', () => {
