@@ -4,10 +4,10 @@
   --text: #1a202c;
   --muted: #5a6578;
   --border: #d8dee6;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --secondary-bg: #eef2ff;
-  --secondary-text: #1e3a8a;
+  --primary: #f39939;
+  --primary-hover: #dc7e1f;
+  --secondary-bg: #fff7ed;
+  --secondary-text: #9a3412;
   --warn-bg: #fffbeb;
   --warn-border: #f59e0b;
   --warn-text: #92400e;
@@ -80,6 +80,7 @@ body {
 .lang-btn.active {
   background: var(--primary);
   color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
 }
 
 .subtitle {
@@ -152,7 +153,7 @@ body {
 }
 
 .field input[type='text']:focus {
-  outline: 2px solid rgba(29, 78, 216, 0.25);
+  outline: 2px solid rgba(243, 153, 57, 0.35);
   border-color: var(--primary);
 }
 
@@ -183,8 +184,8 @@ body {
 }
 
 .badge-restored {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #ffedd5;
+  color: #9a3412;
 }
 
 .ext-box {
@@ -195,9 +196,9 @@ body {
 }
 
 .ext-rec {
-  background: #eff6ff;
+  background: #fff7ed;
   border-left: 3px solid var(--primary);
-  color: #1e3a8a;
+  color: #9a3412;
   padding: 6px 8px;
   font-size: 0.8rem;
   font-weight: 600;
@@ -254,6 +255,7 @@ body {
 .btn-primary {
   background: var(--primary);
   color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -263,7 +265,7 @@ body {
 .btn-secondary {
   background: var(--secondary-bg);
   color: var(--secondary-text);
-  border-color: #c7d2fe;
+  border-color: #fed7aa;
 }
 
 .btn-outline {
