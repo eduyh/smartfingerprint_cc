@@ -5,27 +5,115 @@ function roundCoord(value: number): number {
   return Math.round(value * 100000) / 100000;
 }
 
-function requestPosition(options: PositionOptions): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
   });
+}
+
+function requestPosition(
+  options: PositionOptions,
+  hardTimeoutMs: number,
+  signal?: AbortSignal
+): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject({ code: 3 });
+      return;
+    }
+
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanup = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject({ code: 3 });
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject({ code: 3 });
+    }, hardTimeoutMs);
+
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(pos);
+        },
+        (err) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(err);
+        },
+        options
+      );
+    } catch (err) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    }
+  });
+}
+
+export interface CollectGpsOptions {
+  signal?: AbortSignal;
+  onPhase?: (phase: 'high' | 'low') => void;
+  highHardTimeoutMs?: number;
+  lowHardTimeoutMs?: number;
 }
 
 /**
  * GPS現在地を取得する。高精度で試行し、タイムアウト・測位不可時は低精度（Wi-Fi等）にフォールバックする。
+ * ブラウザ側の timeout が発火しない端末・ブラウザに備え JS 側でも強制タイムアウトを行う。
  */
-export async function collectGps(): Promise<GpsInfo> {
+export async function collectGps(opts?: CollectGpsOptions): Promise<GpsInfo> {
   if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
     return { st: 'unsupported' };
   }
+  if (opts?.signal?.aborted) {
+    return { st: 'timeout', ms: 0 };
+  }
 
+  const highHardMs = opts?.highHardTimeoutMs ?? 12000;
+  const lowHardMs = opts?.lowHardTimeoutMs ?? 5500;
   const start = Date.now();
+
+  opts?.onPhase?.('high');
   try {
-    const pos = await requestPosition({
-      enableHighAccuracy: true,
-      timeout: 8000,
-      maximumAge: 15000,
-    });
+    const pos = await requestPosition(
+      {
+        enableHighAccuracy: true,
+        timeout: 6000,
+        maximumAge: 15000,
+      },
+      highHardMs,
+      opts?.signal
+    );
     return {
       st: 'ok',
       lat: roundCoord(pos.coords.latitude),
@@ -34,17 +122,25 @@ export async function collectGps(): Promise<GpsInfo> {
       ms: Date.now() - start,
     };
   } catch (err) {
-    const geoErr = err as GeolocationPositionError | undefined;
-    if (geoErr && geoErr.code === 1) {
+    const geoErr = err as { code?: number } | undefined;
+    if (geoErr?.code === 1) {
       return { st: 'denied', ms: Date.now() - start };
     }
+    if (opts?.signal?.aborted) {
+      return { st: 'timeout', ms: Date.now() - start };
+    }
 
+    opts?.onPhase?.('low');
     try {
-      const pos2 = await requestPosition({
-        enableHighAccuracy: false,
-        timeout: 5000,
-        maximumAge: 60000,
-      });
+      const pos2 = await requestPosition(
+        {
+          enableHighAccuracy: false,
+          timeout: 4000,
+          maximumAge: 60000,
+        },
+        lowHardMs,
+        opts?.signal
+      );
       return {
         st: 'ok',
         lat: roundCoord(pos2.coords.latitude),
@@ -53,10 +149,10 @@ export async function collectGps(): Promise<GpsInfo> {
         ms: Date.now() - start,
       };
     } catch (err2) {
-      const geoErr2 = err2 as GeolocationPositionError | undefined;
+      const geoErr2 = err2 as { code?: number } | undefined;
       const elapsed = Date.now() - start;
       if (geoErr2?.code === 1) return { st: 'denied', ms: elapsed };
-      if (geoErr2?.code === 3) return { st: 'timeout', ms: elapsed };
+      if (geoErr2?.code === 3 || opts?.signal?.aborted) return { st: 'timeout', ms: elapsed };
       return { st: 'unavailable', ms: elapsed };
     }
   }
@@ -69,25 +165,29 @@ export async function collectClockSkewSec(localUnixSec: number): Promise<number 
   if (typeof fetch !== 'function' || typeof window === 'undefined') return undefined;
   if (window.location.protocol === 'file:') return undefined;
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 2000);
-  try {
-    const res = await fetch(window.location.pathname || './', {
-      method: 'HEAD',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    const dateHeader = res.headers.get('Date');
-    if (!dateHeader) return undefined;
-    const serverMs = Date.parse(dateHeader);
-    if (!Number.isFinite(serverMs)) return undefined;
-    const serverSec = Math.round(serverMs / 1000);
-    return localUnixSec - serverSec;
-  } catch {
-    return undefined;
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const work = (async () => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 2000);
+    try {
+      const res = await fetch(window.location.pathname || './', {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const dateHeader = res.headers.get('Date');
+      if (!dateHeader) return undefined;
+      const serverMs = Date.parse(dateHeader);
+      if (!Number.isFinite(serverMs)) return undefined;
+      const serverSec = Math.round(serverMs / 1000);
+      return localUnixSec - serverSec;
+    } catch {
+      return undefined;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  })();
+
+  return withTimeout(work, 2500, undefined);
 }
 
 interface NavigatorUAData {
@@ -99,31 +199,37 @@ interface NavigatorUAData {
 }
 
 export async function collectDeviceModel(): Promise<string | undefined> {
-  try {
-    const uaData = (navigator as Navigator & { userAgentData?: NavigatorUAData }).userAgentData;
-    if (!uaData || typeof uaData.getHighEntropyValues !== 'function') return undefined;
-    const values = await uaData.getHighEntropyValues(['model', 'platform', 'platformVersion']);
-    const parts: string[] = [];
-    if (values.model) parts.push(values.model);
-    if (values.platform) {
-      parts.push(values.platformVersion ? `${values.platform} ${values.platformVersion}` : values.platform);
+  const work = (async () => {
+    try {
+      const uaData = (navigator as Navigator & { userAgentData?: NavigatorUAData }).userAgentData;
+      if (!uaData || typeof uaData.getHighEntropyValues !== 'function') return undefined;
+      const values = await uaData.getHighEntropyValues(['model', 'platform', 'platformVersion']);
+      const parts: string[] = [];
+      if (values.model) parts.push(values.model);
+      if (values.platform) {
+        parts.push(values.platformVersion ? `${values.platform} ${values.platformVersion}` : values.platform);
+      }
+      return parts.length > 0 ? parts.join(' / ') : undefined;
+    } catch {
+      return undefined;
     }
-    return parts.length > 0 ? parts.join(' / ') : undefined;
-  } catch {
-    return undefined;
-  }
+  })();
+  return withTimeout(work, 1500, undefined);
 }
 
 export async function collectLowStorageFlag(): Promise<boolean> {
-  try {
-    if (!navigator.storage || typeof navigator.storage.estimate !== 'function') return false;
-    const estimate = await navigator.storage.estimate();
-    const quota = estimate.quota;
-    // Chrome 系シークレットモードは quota が極端に小さく返る傾向がある
-    return typeof quota === 'number' && quota > 0 && quota < 500 * 1024 * 1024;
-  } catch {
-    return false;
-  }
+  const work = (async () => {
+    try {
+      if (!navigator.storage || typeof navigator.storage.estimate !== 'function') return false;
+      const estimate = await navigator.storage.estimate();
+      const quota = estimate.quota;
+      // Chrome 系シークレットモードは quota が極端に小さく返る傾向がある
+      return typeof quota === 'number' && quota > 0 && quota < 500 * 1024 * 1024;
+    } catch {
+      return false;
+    }
+  })();
+  return withTimeout(work, 1500, false);
 }
 
 export function isInAppBrowser(ua: string): boolean {

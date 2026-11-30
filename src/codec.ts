@@ -11,17 +11,42 @@ export const TOKEN_PREFIX = 'FP1';
 export const FLAG_UNCOMPRESSED = 0x10;
 export const FLAG_DEFLATE_RAW = 0x11;
 
+async function runStreamWithTimeout(
+  stream: CompressionStream,
+  data: Uint8Array,
+  timeoutMs: number
+): Promise<Uint8Array> {
+  const bytes = new Uint8Array(data);
+  const work = (async () => {
+    if (typeof Blob !== 'undefined' && typeof Blob.prototype.stream === 'function') {
+      const piped = new Blob([bytes]).stream().pipeThrough(stream);
+      return new Uint8Array(await new Response(piped).arrayBuffer());
+    }
+    const readPromise = new Response(stream.readable).arrayBuffer();
+    const writer = stream.writable.getWriter();
+    await Promise.all([readPromise, writer.write(bytes).then(() => writer.close())]);
+    return new Uint8Array(await readPromise);
+  })();
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Compression timeout')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function tryDeflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream === 'undefined') {
     return null;
   }
   try {
-    const cs = new CompressionStream('deflate-raw');
-    const writer = cs.writable.getWriter();
-    await writer.write(new Uint8Array(data));
-    await writer.close();
-    const compressed = await new Response(cs.readable).arrayBuffer();
-    return new Uint8Array(compressed);
+    return await runStreamWithTimeout(new CompressionStream('deflate-raw'), data, 1500);
   } catch {
     return null;
   }

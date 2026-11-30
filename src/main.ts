@@ -46,6 +46,7 @@ const formError = getEl<HTMLParagraphElement>('form-error');
 const issueBtn = getEl<HTMLButtonElement>('issue-btn');
 const issueBtnLabel = getEl<HTMLSpanElement>('issue-btn-label');
 const statusText = getEl<HTMLParagraphElement>('status-text');
+const skipGpsBtn = getEl<HTMLButtonElement>('skip-gps-btn');
 
 const resultSection = getEl<HTMLElement>('result-section');
 const restoredBadge = getEl<HTMLSpanElement>('restored-badge');
@@ -71,6 +72,7 @@ const extConfirmBtn = getEl<HTMLButtonElement>('ext-confirm-btn');
 const preset = parseUrlParams(window.location.search);
 let currentEntry: HistoryEntry | null = null;
 let isIssuing = false;
+let gpsAbortController: AbortController | null = null;
 
 function initPage(): void {
   if (isInAppBrowser(navigator.userAgent)) {
@@ -257,9 +259,19 @@ async function runIssue(): Promise<void> {
   isIssuing = true;
   issueBtn.disabled = true;
   retryGpsBtn.disabled = true;
+  skipGpsBtn.classList.add('hidden');
+  skipGpsBtn.disabled = false;
   issueBtnLabel.textContent = '現在地を取得中...';
   statusText.textContent = 'GPS・端末情報を取得しています（最大数秒かかります）...';
   statusText.classList.remove('hidden');
+
+  const controller = new AbortController();
+  gpsAbortController = controller;
+  const skipTimer = window.setTimeout(() => {
+    if (isIssuing && !controller.signal.aborted) {
+      skipGpsBtn.classList.remove('hidden');
+    }
+  }, 3000);
 
   try {
     const ts = Math.floor(Date.now() / 1000);
@@ -267,11 +279,22 @@ async function runIssue(): Promise<void> {
     const includeExt = extCheckbox.checked;
 
     const [gps, skew, mdl, lowQuota] = await Promise.all([
-      collectGps(),
+      collectGps({
+        signal: controller.signal,
+        onPhase: (phase) => {
+          if (phase === 'low' && !controller.signal.aborted) {
+            statusText.textContent = '屋内等のため Wi-Fi / 基地局から再取得しています...';
+          }
+        },
+      }),
       collectClockSkewSec(ts),
       collectDeviceModel(),
       collectLowStorageFlag(),
     ]);
+
+    window.clearTimeout(skipTimer);
+    skipGpsBtn.classList.add('hidden');
+    statusText.textContent = 'フィンガープリントを生成しています...';
 
     const uid = getOrCreateDeviceUuid();
     const seq = incrementIssueSeq();
@@ -318,9 +341,13 @@ async function runIssue(): Promise<void> {
     const msg = err instanceof Error ? err.message : '発行処理中にエラーが発生しました。';
     showError(msg);
   } finally {
+    window.clearTimeout(skipTimer);
+    gpsAbortController = null;
     isIssuing = false;
     issueBtn.disabled = false;
     retryGpsBtn.disabled = false;
+    skipGpsBtn.classList.add('hidden');
+    skipGpsBtn.disabled = false;
     issueBtnLabel.textContent = 'フィンガープリントを発行する';
     statusText.classList.add('hidden');
   }
@@ -368,6 +395,13 @@ form.addEventListener('submit', (e) => {
 
 retryGpsBtn.addEventListener('click', () => {
   void runIssue();
+});
+
+skipGpsBtn.addEventListener('click', () => {
+  if (!gpsAbortController || gpsAbortController.signal.aborted) return;
+  skipGpsBtn.disabled = true;
+  statusText.textContent = '位置情報なしでフィンガープリントを生成しています...';
+  gpsAbortController.abort();
 });
 
 copyTokenBtn.addEventListener('click', () => {
