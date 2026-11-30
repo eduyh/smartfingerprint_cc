@@ -1,11 +1,7 @@
-import type { HistoryEntry } from './types';
-
 const COOKIE_SID_KEY = 'sfp_sid';
 const LS_SID_KEY = 'sfp_sid';
 const LS_UID_KEY = 'sfp_uid';
 const LS_SEQ_KEY = 'sfp_seq';
-const LS_HISTORY_KEY = 'sfp_history';
-const MAX_HISTORY = 5;
 
 function readCookie(name: string): string {
   if (typeof document === 'undefined') return '';
@@ -97,31 +93,4 @@ export function incrementIssueSeq(): number {
   const next = Number.isFinite(current) && current >= 0 ? current + 1 : 1;
   safeLsSet(LS_SEQ_KEY, String(next));
   return next;
-}
-
-export function loadHistory(): HistoryEntry[] {
-  const raw = safeLsGet(LS_HISTORY_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.slice(0, MAX_HISTORY);
-  } catch {
-    return [];
-  }
-}
-
-export function pushHistory(entry: HistoryEntry): HistoryEntry[] {
-  const list = loadHistory().filter((item) => item.token !== entry.token);
-  const updated = [entry, ...list].slice(0, MAX_HISTORY);
-  safeLsSet(LS_HISTORY_KEY, JSON.stringify(updated));
-  return updated;
-}
-
-export function clearHistory(): void {
-  try {
-    window.localStorage.removeItem(LS_HISTORY_KEY);
-  } catch {
-    // ignore
-  }
 }

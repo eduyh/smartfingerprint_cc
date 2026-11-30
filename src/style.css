@@ -164,8 +164,7 @@ body {
 }
 
 .badge-req,
-.badge-opt,
-.badge-restored {
+.badge-opt {
   display: inline-block;
   font-size: 0.72rem;
   font-weight: 700;
@@ -181,11 +180,6 @@ body {
 .badge-opt {
   background: #e5e7eb;
   color: #374151;
-}
-
-.badge-restored {
-  background: #ffedd5;
-  color: #9a3412;
 }
 
 .ext-box {
@@ -288,8 +282,7 @@ body {
   color: var(--muted);
 }
 
-.result-header,
-.history-header {
+.result-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -297,8 +290,7 @@ body {
   margin-bottom: 10px;
 }
 
-.result-header h2,
-.history-header h2 {
+.result-header h2 {
   margin: 0;
   font-size: 1.05rem;
 }
@@ -375,54 +367,6 @@ body {
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--ok-text);
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 2px 4px;
-}
-
-.history-list {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.history-item {
-  width: 100%;
-  text-align: left;
-  background: #f8fafc;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 11px;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.history-item:hover {
-  border-color: var(--primary);
-}
-
-.history-top {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.history-sub {
-  margin-top: 2px;
-  font-size: 0.76rem;
-  color: var(--muted);
 }
 
 .privacy-footer {

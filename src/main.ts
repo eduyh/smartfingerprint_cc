@@ -11,15 +11,12 @@ import {
 } from './collectors';
 import { detectInitialLang, saveLang, STUDENT_MESSAGES, type Lang } from './i18n';
 import {
-  clearHistory,
   getOrCreateDeviceUuid,
   incrementIssueSeq,
-  loadHistory,
   loadStudentId,
-  pushHistory,
   saveStudentId,
 } from './storage';
-import type { FingerprintPayload, GpsStatus, HistoryEntry } from './types';
+import type { FingerprintPayload, GpsStatus, IssuedResult } from './types';
 import {
   buildMailtoUrl,
   formatTimestampJst,
@@ -52,7 +49,6 @@ const statusText = getEl<HTMLParagraphElement>('status-text');
 const skipGpsBtn = getEl<HTMLButtonElement>('skip-gps-btn');
 
 const resultSection = getEl<HTMLElement>('result-section');
-const restoredBadge = getEl<HTMLSpanElement>('restored-badge');
 const gpsWarning = getEl<HTMLDivElement>('gps-warning');
 const gpsWarningTitle = getEl<HTMLElement>('gps-warning-title');
 const gpsWarningDetail = getEl<HTMLParagraphElement>('gps-warning-detail');
@@ -63,18 +59,13 @@ const mailtoBtn = getEl<HTMLAnchorElement>('mailto-btn');
 const copyTokenBtn = getEl<HTMLButtonElement>('copy-token-btn');
 const copyFeedback = getEl<HTMLParagraphElement>('copy-feedback');
 
-const historySection = getEl<HTMLElement>('history-section');
-const historyList = getEl<HTMLUListElement>('history-list');
-const clearHistoryBtn = getEl<HTMLButtonElement>('clear-history-btn');
-
 const extModal = getEl<HTMLDivElement>('ext-modal');
 const extCancelBtn = getEl<HTMLButtonElement>('ext-cancel-btn');
 const extConfirmBtn = getEl<HTMLButtonElement>('ext-confirm-btn');
 
 const preset = parseUrlParams(window.location.search);
 let currentLang: Lang = detectInitialLang(preset.lang);
-let currentEntry: HistoryEntry | null = null;
-let currentIsRestored = false;
+let currentEntry: IssuedResult | null = null;
 let isIssuing = false;
 let gpsAbortController: AbortController | null = null;
 
@@ -122,9 +113,8 @@ function applyLanguage(lang: Lang): void {
   issueBtnLabel.textContent = isIssuing ? m.issueBtnAcquiring : m.issueBtnIdle;
 
   if (currentEntry) {
-    showResult(currentEntry, currentIsRestored);
+    showResult(currentEntry);
   }
-  renderHistory(loadHistory());
 }
 
 function initPage(): void {
@@ -141,12 +131,6 @@ function initPage(): void {
   }
   if (preset.ext) {
     extRecNote.classList.remove('hidden');
-  }
-
-  const history = loadHistory();
-  if (history.length > 0) {
-    currentEntry = history[0];
-    currentIsRestored = true;
   }
 
   applyLanguage(currentLang);
@@ -191,12 +175,10 @@ function createMetaItem(label: string, value: string, tone?: 'ok' | 'warn'): HTM
   return div;
 }
 
-function showResult(entry: HistoryEntry, isRestored: boolean): void {
+function showResult(entry: IssuedResult): void {
   const m = msg();
   currentEntry = entry;
-  currentIsRestored = isRestored;
   resultSection.classList.remove('hidden');
-  restoredBadge.classList.toggle('hidden', !isRestored);
   copyFeedback.textContent = '';
 
   if (entry.gpsSt !== 'ok') {
@@ -233,47 +215,6 @@ function showResult(entry: HistoryEntry, isRestored: boolean): void {
     },
     currentLang
   );
-}
-
-function renderHistory(entries: HistoryEntry[]): void {
-  if (entries.length === 0) {
-    historySection.classList.add('hidden');
-    historyList.replaceChildren();
-    return;
-  }
-
-  const m = msg();
-  historySection.classList.remove('hidden');
-  const nodes = entries.map((entry) => {
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'history-item';
-
-    const top = document.createElement('div');
-    top.className = 'history-top';
-    const left = document.createElement('span');
-    left.textContent = `${entry.sid}${entry.cd ? ` / ${entry.cd}` : ''}`;
-    const right = document.createElement('span');
-    right.textContent = formatTimestampJst(entry.ts);
-    top.append(left, right);
-
-    const sub = document.createElement('div');
-    sub.className = 'history-sub';
-    sub.textContent =
-      entry.gpsSt === 'ok'
-        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
-        : m.gpsMissingWithCode(entry.gpsSt);
-
-    btn.append(top, sub);
-    btn.addEventListener('click', () => {
-      showResult(entry, true);
-      resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    li.appendChild(btn);
-    return li;
-  });
-  historyList.replaceChildren(...nodes);
 }
 
 async function copyText(text: string, label: string): Promise<void> {
@@ -385,7 +326,7 @@ async function runIssue(): Promise<void> {
     }
 
     const token = await encodeFingerprint(payload, SIGN_SECRET);
-    const entry: HistoryEntry = {
+    const entry: IssuedResult = {
       token,
       sid,
       cd,
@@ -397,9 +338,7 @@ async function runIssue(): Promise<void> {
       ext: includeExt,
     };
 
-    const updatedHistory = pushHistory(entry);
-    renderHistory(updatedHistory);
-    showResult(entry, false);
+    showResult(entry);
     resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (err) {
     const text = err instanceof Error ? err.message : msg().errGenericIssue;
@@ -473,11 +412,6 @@ skipGpsBtn.addEventListener('click', () => {
 copyTokenBtn.addEventListener('click', () => {
   if (!currentEntry) return;
   void copyText(currentEntry.token, msg().labelToken);
-});
-
-clearHistoryBtn.addEventListener('click', () => {
-  clearHistory();
-  renderHistory([]);
 });
 
 initPage();

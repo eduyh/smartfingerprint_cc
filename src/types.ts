@@ -28,7 +28,7 @@ export interface FingerprintPayload {
   fl?: ReferenceFlag[];
 }
 
-export interface HistoryEntry {
+export interface IssuedResult {
   token: string;
   sid: string;
   cd: string;
