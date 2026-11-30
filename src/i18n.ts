@@ -52,15 +52,11 @@ export interface StudentMessages {
   statusGenerating: string;
   statusSkipping: string;
   resultTitle: string;
-  restoredBadge: string;
   retryGpsBtn: string;
   tokenLabel: string;
   tokenAriaLabel: string;
   mailtoBtn: string;
   copyTokenBtn: string;
-  historyTitle: string;
-  clearHistoryBtn: string;
-  historyHint: string;
   privacyTitle: string;
   privacyItem1Label: string;
   privacyItem1Body: string;
@@ -122,15 +118,11 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     statusGenerating: 'フィンガープリントを生成しています...',
     statusSkipping: '位置情報なしでフィンガープリントを生成しています...',
     resultTitle: '発行結果',
-    restoredBadge: '直近の発行を復元',
     retryGpsBtn: '位置情報を許可して再発行する',
     tokenLabel: '発行されたフィンガープリント',
     tokenAriaLabel: '発行されたフィンガープリント',
     mailtoBtn: 'メール下書きを作成',
     copyTokenBtn: 'クリップボードにコピー',
-    historyTitle: '直近の発行履歴（最大5件）',
-    clearHistoryBtn: '履歴を消去',
-    historyHint: 'ページを閉じても直近の発行結果はここに残ります。タップすると上の欄に読み込みます。',
     privacyTitle: '取得する情報とプライバシーについて',
     privacyItem1Label: '取得する情報',
     privacyItem1Body:
@@ -202,15 +194,11 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     statusGenerating: 'Generating fingerprint...',
     statusSkipping: 'Generating fingerprint without location...',
     resultTitle: 'Generated Result',
-    restoredBadge: 'Restored latest result',
     retryGpsBtn: 'Allow location & regenerate',
     tokenLabel: 'Generated Fingerprint',
     tokenAriaLabel: 'Generated Fingerprint',
     mailtoBtn: 'Create Email Draft',
     copyTokenBtn: 'Copy to Clipboard',
-    historyTitle: 'Recent History (up to 5)',
-    clearHistoryBtn: 'Clear History',
-    historyHint: 'Your recent codes stay saved here even if you close the page. Tap an item to load it.',
     privacyTitle: 'Data Collection & Privacy',
     privacyItem1Label: 'Data collected',
     privacyItem1Body:
