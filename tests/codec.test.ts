@@ -3,7 +3,7 @@ import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/c
 import { collectGps } from '../src/collectors';
 import { base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
-import { buildMailBody, buildMailtoUrl, normalizeInput, parseUrlParams } from '../src/utils';
+import { buildMailBody, buildMailtoUrl, formatTimestampJst, normalizeInput, parseUrlParams } from '../src/utils';
 
 describe('crypto & codec', () => {
   it('computes standard SHA-256 hex digest', () => {
@@ -12,7 +12,7 @@ describe('crypto & codec', () => {
     );
   });
 
-  it('encodes payload into FP1.<payload>.<mac> format (compressed and uncompressed)', async () => {
+  it('encodes payload into SF1.<payload>.<mac> format (compressed and uncompressed)', async () => {
     const payload: FingerprintPayload = {
       v: 1,
       sid: '26A0001',
@@ -27,7 +27,7 @@ describe('crypto & codec', () => {
     const tokenCompressed = await encodeFingerprint(payload, 'test-secret-123');
     const parts1 = tokenCompressed.split('.');
     expect(parts1).toHaveLength(3);
-    expect(parts1[0]).toBe('FP1');
+    expect(parts1[0]).toBe('SF1');
     expect(parts1[2]).toHaveLength(22);
     const bytes1 = base64UrlDecode(parts1[1]);
     expect([FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED]).toContain(bytes1[0]);
@@ -69,33 +69,51 @@ describe('utils', () => {
     });
   });
 
-  it('builds mailto URL preserving recipient @ and encoding body', () => {
+  it('builds mailto URL preserving recipient @, including date/time in subject, and encoding body', () => {
+    const ts = 1764462000;
+    const formattedTs = formatTimestampJst(ts);
+
     const url = buildMailtoUrl({
       to: 'prof@example.ac.jp',
       subj: '講義出席',
       sid: '26A1234',
       cd: 'ABCD',
-      ts: 1764462000,
+      ts,
       gpsSt: 'ok',
-      token: 'FP1.abc.def',
+      token: 'SF1.abc.def',
     });
     expect(url.startsWith('mailto:prof@example.ac.jp?subject=')).toBe(true);
-    expect(url).toContain(encodeURIComponent('FP1.abc.def'));
+    expect(url).toContain(encodeURIComponent(`講義出席 (${formattedTs})`));
+    expect(url).toContain(encodeURIComponent('SF1.abc.def'));
+
+    const urlJaDefault = buildMailtoUrl({
+      to: 'prof@example.ac.jp',
+      subj: '',
+      sid: '26A1234',
+      cd: '',
+      ts,
+      gpsSt: 'ok',
+      token: 'SF1.abc.def',
+    });
+    expect(urlJaDefault).toContain(encodeURIComponent(`出席確認 (26A1234 / ${formattedTs})`));
 
     const body = buildMailBody({
       sid: '26A1234',
       cd: '',
-      ts: 1764462000,
+      ts,
       gpsSt: 'denied',
-      token: 'FP1.abc.def',
+      token: 'SF1.abc.def',
     });
     expect(body).toContain('未取得 (denied)');
-    expect(body).toContain('FP1.abc.def');
+    expect(body).toContain('SF1.abc.def');
   });
 
   it('parses ?lang=en / ?lang=ja and builds English mail body and mailto URL', () => {
     expect(parseUrlParams('?lang=en').lang).toBe('en');
     expect(parseUrlParams('?lang=JA').lang).toBe('ja');
+
+    const ts = 1764462000;
+    const formattedTs = formatTimestampJst(ts);
 
     const urlEn = buildMailtoUrl(
       {
@@ -103,21 +121,21 @@ describe('utils', () => {
         subj: '',
         sid: '26A1234',
         cd: 'CS101',
-        ts: 1764462000,
+        ts,
         gpsSt: 'ok',
-        token: 'FP1.abc.def',
+        token: 'SF1.abc.def',
       },
       'en'
     );
-    expect(urlEn).toContain(encodeURIComponent('Attendance (26A1234)'));
+    expect(urlEn).toContain(encodeURIComponent(`Attendance (26A1234 / ${formattedTs})`));
 
     const bodyEn = buildMailBody(
       {
         sid: '26A1234',
         cd: '',
-        ts: 1764462000,
+        ts,
         gpsSt: 'timeout',
-        token: 'FP1.abc.def',
+        token: 'SF1.abc.def',
       },
       'en'
     );

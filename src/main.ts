@@ -22,7 +22,6 @@ import {
 import type { FingerprintPayload, GpsStatus, HistoryEntry } from './types';
 import {
   buildMailtoUrl,
-  entryToMailBody,
   formatTimestampJst,
   gpsStatusLabel,
   normalizeInput,
@@ -62,7 +61,6 @@ const resultMeta = getEl<HTMLDivElement>('result-meta');
 const tokenOutput = getEl<HTMLTextAreaElement>('token-output');
 const mailtoBtn = getEl<HTMLAnchorElement>('mailto-btn');
 const copyTokenBtn = getEl<HTMLButtonElement>('copy-token-btn');
-const copyMailBtn = getEl<HTMLButtonElement>('copy-mail-btn');
 const copyFeedback = getEl<HTMLParagraphElement>('copy-feedback');
 
 const historySection = getEl<HTMLElement>('history-section');
@@ -475,11 +473,6 @@ skipGpsBtn.addEventListener('click', () => {
 copyTokenBtn.addEventListener('click', () => {
   if (!currentEntry) return;
   void copyText(currentEntry.token, msg().labelToken);
-});
-
-copyMailBtn.addEventListener('click', () => {
-  if (!currentEntry) return;
-  void copyText(entryToMailBody(currentEntry, currentLang), msg().labelMailBody);
 });
 
 clearHistoryBtn.addEventListener('click', () => {

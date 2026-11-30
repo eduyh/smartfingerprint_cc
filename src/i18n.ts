@@ -58,7 +58,6 @@ export interface StudentMessages {
   tokenAriaLabel: string;
   mailtoBtn: string;
   copyTokenBtn: string;
-  copyMailBtn: string;
   historyTitle: string;
   clearHistoryBtn: string;
   historyHint: string;
@@ -94,7 +93,6 @@ export interface StudentMessages {
   copySuccess: (label: string) => string;
   copyFailure: string;
   labelToken: string;
-  labelMailBody: string;
 }
 
 export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
@@ -129,8 +127,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     tokenLabel: '発行されたフィンガープリント',
     tokenAriaLabel: '発行されたフィンガープリント',
     mailtoBtn: 'メール下書きを作成',
-    copyTokenBtn: 'フィンガープリントをコピー（Forms / Moodle用）',
-    copyMailBtn: 'メール本文ごとコピー（Webメール用）',
+    copyTokenBtn: 'クリップボードにコピー',
     historyTitle: '直近の発行履歴（最大5件）',
     clearHistoryBtn: '履歴を消去',
     historyHint: 'ページを閉じても直近の発行結果はここに残ります。タップすると上の欄に読み込みます。',
@@ -177,7 +174,6 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     copySuccess: (label) => `${label}をコピーしました。`,
     copyFailure: '自動コピーに失敗しました。上の枠内を長押しして手動コピーしてください。',
     labelToken: 'フィンガープリント',
-    labelMailBody: 'メール本文',
   },
   en: {
     docTitle: 'Attendance Fingerprint Generator',
@@ -211,8 +207,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     tokenLabel: 'Generated Fingerprint',
     tokenAriaLabel: 'Generated Fingerprint',
     mailtoBtn: 'Create Email Draft',
-    copyTokenBtn: 'Copy Fingerprint (for Forms / Moodle)',
-    copyMailBtn: 'Copy Full Email Body (for Webmail)',
+    copyTokenBtn: 'Copy to Clipboard',
     historyTitle: 'Recent History (up to 5)',
     clearHistoryBtn: 'Clear History',
     historyHint: 'Your recent codes stay saved here even if you close the page. Tap an item to load it.',
@@ -259,6 +254,5 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     copySuccess: (label) => `Copied ${label}.`,
     copyFailure: 'Auto-copy failed. Please press and hold the text box above to copy manually.',
     labelToken: 'fingerprint',
-    labelMailBody: 'email body',
   },
 };
