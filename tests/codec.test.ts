@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/codec';
+import { base64UrlDecode, sha256Hex } from '../src/crypto';
+import type { FingerprintPayload } from '../src/types';
+import { buildMailBody, buildMailtoUrl, normalizeInput, parseUrlParams } from '../src/utils';
+
+describe('crypto & codec', () => {
+  it('computes standard SHA-256 hex digest', () => {
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    );
+  });
+
+  it('encodes payload into FP1.<payload>.<mac> format (compressed and uncompressed)', async () => {
+    const payload: FingerprintPayload = {
+      v: 1,
+      sid: '26A0001',
+      cd: 'CS101',
+      uid: '11111111-1111-4111-8111-111111111111',
+      seq: 2,
+      ts: 1764462000,
+      g: { st: 'ok', lat: 35.68124, lng: 139.76712, acc: 18, ms: 420 },
+      ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+    };
+
+    const tokenCompressed = await encodeFingerprint(payload, 'test-secret-123');
+    const parts1 = tokenCompressed.split('.');
+    expect(parts1).toHaveLength(3);
+    expect(parts1[0]).toBe('FP1');
+    expect(parts1[2]).toHaveLength(22);
+    const bytes1 = base64UrlDecode(parts1[1]);
+    expect([FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED]).toContain(bytes1[0]);
+
+    const tokenRaw = await encodeFingerprint(payload, 'test-secret-123', { forceUncompressed: true });
+    const parts2 = tokenRaw.split('.');
+    expect(parts2).toHaveLength(3);
+    const bytes2 = base64UrlDecode(parts2[1]);
+    expect(bytes2[0]).toBe(FLAG_UNCOMPRESSED);
+  });
+
+  it('throws when secret is empty', async () => {
+    const payload: FingerprintPayload = {
+      v: 1,
+      sid: '26A0001',
+      cd: '',
+      uid: '11111111-1111-4111-8111-111111111111',
+      seq: 1,
+      ts: 1764462000,
+      g: { st: 'denied' },
+      ua: 'test-ua',
+    };
+    await expect(encodeFingerprint(payload, '')).rejects.toThrow();
+  });
+});
+
+describe('utils', () => {
+  it('normalizes full-width characters and whitespace', () => {
+    expect(normalizeInput('　２６Ａ－１２３４　')).toBe('26A-1234');
+  });
+
+  it('parses URL parameters properly', () => {
+    const parsed = parseUrlParams('?to=prof@example.ac.jp&subj=%E5%87%BA%E5%B8%AD&code=%EF%BC%91%EF%BC%92%EF%BC%93&ext=1');
+    expect(parsed).toEqual({
+      to: 'prof@example.ac.jp',
+      subj: '出席',
+      code: '123',
+      ext: true,
+    });
+  });
+
+  it('builds mailto URL preserving recipient @ and encoding body', () => {
+    const url = buildMailtoUrl({
+      to: 'prof@example.ac.jp',
+      subj: '講義出席',
+      sid: '26A1234',
+      cd: 'ABCD',
+      ts: 1764462000,
+      gpsSt: 'ok',
+      token: 'FP1.abc.def',
+    });
+    expect(url.startsWith('mailto:prof@example.ac.jp?subject=')).toBe(true);
+    expect(url).toContain(encodeURIComponent('FP1.abc.def'));
+
+    const body = buildMailBody({
+      sid: '26A1234',
+      cd: '',
+      ts: 1764462000,
+      gpsSt: 'denied',
+      token: 'FP1.abc.def',
+    });
+    expect(body).toContain('未取得 (denied)');
+    expect(body).toContain('FP1.abc.def');
+  });
+});
