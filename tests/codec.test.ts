@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/codec';
+import { collectGps } from '../src/collectors';
 import { base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
 import { buildMailBody, buildMailtoUrl, normalizeInput, parseUrlParams } from '../src/utils';
@@ -90,5 +91,45 @@ describe('utils', () => {
     });
     expect(body).toContain('未取得 (denied)');
     expect(body).toContain('FP1.abc.def');
+  });
+});
+
+describe('collectGps hang protection', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('aborts immediately via AbortSignal when getCurrentPosition never invokes callbacks', async () => {
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: () => {
+          // 意図的にコールバックを呼ばない（ブラウザ側ハングを再現）
+        },
+      },
+    });
+
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 20);
+    const res = await collectGps({ signal: controller.signal });
+    expect(res.st).toBe('timeout');
+  });
+
+  it('falls back through high -> low phases and resolves on JS hard timeout', async () => {
+    const phases: string[] = [];
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: () => {
+          // 意図的にコールバックを呼ばない
+        },
+      },
+    });
+
+    const res = await collectGps({
+      highHardTimeoutMs: 25,
+      lowHardTimeoutMs: 25,
+      onPhase: (phase) => phases.push(phase),
+    });
+    expect(phases).toEqual(['high', 'low']);
+    expect(res.st).toBe('timeout');
   });
 });
