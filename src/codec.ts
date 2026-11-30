@@ -7,7 +7,7 @@ import {
 } from './crypto';
 import type { FingerprintPayload } from './types';
 
-export const TOKEN_PREFIX = 'FP1';
+export const TOKEN_PREFIX = 'SF1';
 export const FLAG_UNCOMPRESSED = 0x10;
 export const FLAG_DEFLATE_RAW = 0x11;
 

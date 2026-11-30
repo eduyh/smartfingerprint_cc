@@ -1,5 +1,5 @@
 import type { Lang } from './i18n';
-import type { GpsStatus, HistoryEntry, UrlPresetParams } from './types';
+import type { GpsStatus, UrlPresetParams } from './types';
 
 /**
  * 全角英数字・記号を半角に変換し、前後空白をトリムする。
@@ -114,24 +114,15 @@ export function buildMailtoUrl(
 ): string {
   // メールアドレスの @ を壊さないよう宛先部分は空白・改行除去のみ行う
   const safeTo = params.to.replace(/[\r\n\s]/g, '');
-  const defaultSubj = lang === 'en' ? `Attendance (${params.sid})` : `出席確認 (${params.sid})`;
-  const subject = params.subj || defaultSubj;
+  const timestamp = formatTimestampJst(params.ts);
+  const subject = params.subj
+    ? `${params.subj} (${timestamp})`
+    : lang === 'en'
+      ? `Attendance (${params.sid} / ${timestamp})`
+      : `出席確認 (${params.sid} / ${timestamp})`;
   const body = buildMailBody(params, lang).replace(/\n/g, '\r\n');
 
   const encodedSubject = encodeURIComponent(subject);
   const encodedBody = encodeURIComponent(body);
   return `mailto:${safeTo}?subject=${encodedSubject}&body=${encodedBody}`;
-}
-
-export function entryToMailBody(entry: HistoryEntry, lang: Lang = 'ja'): string {
-  return buildMailBody(
-    {
-      sid: entry.sid,
-      cd: entry.cd,
-      ts: entry.ts,
-      gpsSt: entry.gpsSt,
-      token: entry.token,
-    },
-    lang
-  );
 }
