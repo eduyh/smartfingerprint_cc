@@ -1,3 +1,5 @@
+import type { Lang } from './i18n';
+
 export type GpsStatus = 'ok' | 'denied' | 'timeout' | 'unavailable' | 'unsupported';
 
 export interface GpsInfo {
@@ -43,4 +45,5 @@ export interface UrlPresetParams {
   subj: string;
   code: string;
   ext: boolean;
+  lang?: Lang;
 }
