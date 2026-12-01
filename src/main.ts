@@ -16,7 +16,7 @@ import {
   loadStudentId,
   saveStudentId,
 } from './storage';
-import type { FingerprintPayload, GpsStatus, IssuedResult } from './types';
+import type { AttendanceMode, FingerprintPayload, GpsInfo, GpsStatus, IssuedResult } from './types';
 import {
   buildMailtoUrl,
   formatTimestampJst,
@@ -36,11 +36,15 @@ function getEl<T extends HTMLElement>(id: string): T {
 const langJaBtn = getEl<HTMLButtonElement>('lang-ja-btn');
 const langEnBtn = getEl<HTMLButtonElement>('lang-en-btn');
 
+const headerSubtitle = getEl<HTMLParagraphElement>('header-subtitle');
+const modeBadge = getEl<HTMLDivElement>('mode-badge');
 const inappWarning = getEl<HTMLDivElement>('inapp-warning');
 const form = getEl<HTMLFormElement>('issue-form');
 const studentIdInput = getEl<HTMLInputElement>('student-id');
 const classCodeInput = getEl<HTMLInputElement>('class-code');
+const classCodeBadge = getEl<HTMLSpanElement>('class-code-badge');
 const extCheckbox = getEl<HTMLInputElement>('ext-checkbox');
+const privacyItem1Body = getEl<HTMLSpanElement>('privacy-item1-body');
 const extRecNote = getEl<HTMLDivElement>('ext-recommended-note');
 const formError = getEl<HTMLParagraphElement>('form-error');
 const issueBtn = getEl<HTMLButtonElement>('issue-btn');
@@ -64,10 +68,26 @@ const extCancelBtn = getEl<HTMLButtonElement>('ext-cancel-btn');
 const extConfirmBtn = getEl<HTMLButtonElement>('ext-confirm-btn');
 
 const preset = parseUrlParams(window.location.search);
+const activeMode: AttendanceMode = preset.mode ?? 'gps';
 let currentLang: Lang = detectInitialLang(preset.lang);
 let currentEntry: IssuedResult | null = null;
 let isIssuing = false;
 let gpsAbortController: AbortController | null = null;
+
+function applyModeConfig(): void {
+  if (activeMode === 'both' || activeMode === 'otp') {
+    classCodeBadge.className = 'badge-req';
+    classCodeBadge.dataset.i18n = 'badgeReq';
+    classCodeInput.required = true;
+    classCodeInput.dataset.i18nPlaceholder = 'classCodePlaceholderOtp';
+    modeBadge.classList.remove('hidden');
+    modeBadge.dataset.i18n = activeMode === 'otp' ? 'modeBadgeOtp' : 'modeBadgeBoth';
+  }
+  if (activeMode === 'otp') {
+    headerSubtitle.dataset.i18n = 'headerSubtitleOtp';
+    privacyItem1Body.dataset.i18n = 'privacyItem1BodyOtp';
+  }
+}
 
 function msg() {
   return STUDENT_MESSAGES[currentLang];
@@ -110,7 +130,11 @@ function applyLanguage(lang: Lang): void {
     }
   });
 
-  issueBtnLabel.textContent = isIssuing ? m.issueBtnAcquiring : m.issueBtnIdle;
+  issueBtnLabel.textContent = isIssuing
+    ? activeMode === 'otp'
+      ? m.statusGenerating
+      : m.issueBtnAcquiring
+    : m.issueBtnIdle;
 
   if (currentEntry) {
     showResult(currentEntry);
@@ -118,6 +142,8 @@ function applyLanguage(lang: Lang): void {
 }
 
 function initPage(): void {
+  applyModeConfig();
+
   if (isInAppBrowser(navigator.userAgent)) {
     inappWarning.classList.remove('hidden');
   }
@@ -181,7 +207,8 @@ function showResult(entry: IssuedResult): void {
   resultSection.classList.remove('hidden');
   copyFeedback.textContent = '';
 
-  if (entry.gpsSt !== 'ok') {
+  // GPSのみモード時のみ未取得警告＆再発行ボタンを表示。bothモードは確認なしでそのまま進める
+  if (entry.gpsSt !== 'ok' && entry.gpsSt !== 'skipped' && activeMode === 'gps') {
     gpsWarning.classList.remove('hidden');
     gpsWarningTitle.textContent = m.gpsWarningTitle(gpsStatusLabel(entry.gpsSt, currentLang));
     gpsWarningDetail.textContent = gpsWarningAdvice(entry.gpsSt);
@@ -189,16 +216,18 @@ function showResult(entry: IssuedResult): void {
     gpsWarning.classList.add('hidden');
   }
 
+  const gpsMetaValue =
+    entry.gpsSt === 'skipped'
+      ? m.metaGpsSkipped
+      : entry.gpsSt === 'ok' && entry.lat !== undefined && entry.lng !== undefined
+        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
+        : m.gpsMissingWithCode(entry.gpsSt);
+  const gpsMetaTone = entry.gpsSt === 'skipped' ? undefined : entry.gpsSt === 'ok' ? 'ok' : 'warn';
+
   resultMeta.replaceChildren(
     createMetaItem(m.metaStudentId, entry.sid),
     createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts)),
-    createMetaItem(
-      m.metaGps,
-      entry.gpsSt === 'ok' && entry.lat !== undefined && entry.lng !== undefined
-        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
-        : m.gpsMissingWithCode(entry.gpsSt),
-      entry.gpsSt === 'ok' ? 'ok' : 'warn'
-    ),
+    createMetaItem(m.metaGps, gpsMetaValue, gpsMetaTone),
     createMetaItem(m.metaExt, entry.ext ? m.metaExtOn : m.metaExtOff)
   );
 
@@ -254,6 +283,12 @@ async function runIssue(): Promise<void> {
     return;
   }
 
+  if ((activeMode === 'both' || activeMode === 'otp') && !cd) {
+    showError(m.errNoClassCode);
+    classCodeInput.focus();
+    return;
+  }
+
   if (!SIGN_SECRET) {
     showError(m.errNoSecret);
     return;
@@ -266,38 +301,48 @@ async function runIssue(): Promise<void> {
   retryGpsBtn.disabled = true;
   skipGpsBtn.classList.add('hidden');
   skipGpsBtn.disabled = false;
-  issueBtnLabel.textContent = m.issueBtnAcquiring;
-  statusText.textContent = m.statusAcquiring;
+
+  const needGps = activeMode !== 'otp';
+  issueBtnLabel.textContent = needGps ? m.issueBtnAcquiring : m.statusGenerating;
+  statusText.textContent = needGps ? m.statusAcquiring : m.statusGenerating;
   statusText.classList.remove('hidden');
 
   const controller = new AbortController();
   gpsAbortController = controller;
-  const skipTimer = window.setTimeout(() => {
-    if (isIssuing && !controller.signal.aborted) {
-      skipGpsBtn.classList.remove('hidden');
-    }
-  }, 3000);
+  const skipTimer = needGps
+    ? window.setTimeout(() => {
+        if (isIssuing && !controller.signal.aborted) {
+          skipGpsBtn.classList.remove('hidden');
+        }
+      }, 3000)
+    : undefined;
 
   try {
     const ts = Math.floor(Date.now() / 1000);
     const ua = navigator.userAgent || '';
     const includeExt = extCheckbox.checked;
 
+    const gpsPromise: Promise<GpsInfo> = needGps
+      ? collectGps({
+          signal: controller.signal,
+          highHardTimeoutMs: activeMode === 'both' ? 5500 : undefined,
+          lowHardTimeoutMs: activeMode === 'both' ? 3500 : undefined,
+          onPhase: (phase) => {
+            if (phase === 'low' && !controller.signal.aborted) {
+              statusText.textContent = msg().statusLowAcc;
+            }
+          },
+        })
+      : Promise.resolve({ st: 'skipped' });
+
     const [gps, skew, mdl, lowQuota] = await Promise.all([
-      collectGps({
-        signal: controller.signal,
-        onPhase: (phase) => {
-          if (phase === 'low' && !controller.signal.aborted) {
-            statusText.textContent = msg().statusLowAcc;
-          }
-        },
-      }),
+      gpsPromise,
       collectClockSkewSec(ts),
       collectDeviceModel(),
       collectLowStorageFlag(),
     ]);
 
-    window.clearTimeout(skipTimer);
+    if (skipTimer !== undefined) window.clearTimeout(skipTimer);
     skipGpsBtn.classList.add('hidden');
     statusText.textContent = msg().statusGenerating;
 
@@ -344,7 +389,7 @@ async function runIssue(): Promise<void> {
     const text = err instanceof Error ? err.message : msg().errGenericIssue;
     showError(text);
   } finally {
-    window.clearTimeout(skipTimer);
+    if (skipTimer !== undefined) window.clearTimeout(skipTimer);
     gpsAbortController = null;
     isIssuing = false;
     issueBtn.disabled = false;

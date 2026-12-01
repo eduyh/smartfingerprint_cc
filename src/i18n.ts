@@ -30,6 +30,9 @@ export interface StudentMessages {
   docTitle: string;
   headerTitle: string;
   headerSubtitle: string;
+  headerSubtitleOtp: string;
+  modeBadgeBoth: string;
+  modeBadgeOtp: string;
   inappTitle: string;
   inappBodyBefore: string;
   inappBodyMid: string;
@@ -41,6 +44,7 @@ export interface StudentMessages {
   classCodeLabel: string;
   badgeOpt: string;
   classCodePlaceholder: string;
+  classCodePlaceholderOtp: string;
   extRecommendedNote: string;
   extCheckboxLabel: string;
   extHint: string;
@@ -60,6 +64,7 @@ export interface StudentMessages {
   privacyTitle: string;
   privacyItem1Label: string;
   privacyItem1Body: string;
+  privacyItem1BodyOtp: string;
   privacyItem2Label: string;
   privacyItem2Body: string;
   privacyItem3Label: string;
@@ -74,11 +79,13 @@ export interface StudentMessages {
   modalCancel: string;
   modalConfirm: string;
   errNoStudentId: string;
+  errNoClassCode: string;
   errNoSecret: string;
   errGenericIssue: string;
   metaStudentId: string;
   metaIssuedAt: string;
   metaGps: string;
+  metaGpsSkipped: string;
   metaExt: string;
   metaExtOn: string;
   metaExtOff: string;
@@ -96,6 +103,9 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     docTitle: '出席確認フィンガープリント発行',
     headerTitle: '出席確認コード発行',
     headerSubtitle: '現在地・時刻・端末情報から出席確認用のフィンガープリントを発行します。',
+    headerSubtitleOtp: '出席コード・時刻・端末情報から出席確認用のフィンガープリントを発行します（位置情報不要）。',
+    modeBadgeBoth: '動的ワンタイム＋GPSモード',
+    modeBadgeOtp: '動的ワンタイムコードモード（GPS不使用）',
     inappTitle: '標準ブラウザで開くことを推奨します',
     inappBodyBefore: 'LINE などのアプリ内ブラウザでは、位置情報の取得や端末情報の保存が正常に動作しない場合があります。右上のメニュー等から ',
     inappBodyMid: ' または ',
@@ -107,6 +117,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     classCodeLabel: '出席コード',
     badgeOpt: '任意',
     classCodePlaceholder: '教員から指示がある場合のみ入力',
+    classCodePlaceholderOtp: '黒板・スクリーンに表示された6桁コードを入力',
     extRecommendedNote: 'この講義では「追加の情報を含める」をオンにして発行するよう案内されています。',
     extCheckboxLabel: '追加の情報を含める（端末特性ハッシュ）',
     extHint: '通常はオフです。教員の指示がある講義のみオンにしてください。',
@@ -127,6 +138,8 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     privacyItem1Label: '取得する情報',
     privacyItem1Body:
       ': 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
+    privacyItem1BodyOtp:
+      ': 学籍番号、出席コード、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報（このモードでは位置情報GPSは取得しません）。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
     privacyItem2Label: '利用目的',
     privacyItem2Body: ': 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。',
     privacyItem3Label: '送信先',
@@ -142,11 +155,13 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     modalCancel: 'キャンセル',
     modalConfirm: '同意して有効にする',
     errNoStudentId: '学籍番号を入力してください。',
+    errNoClassCode: '出席コード（画面に表示された6桁コード）を入力してください。',
     errNoSecret: 'システム設定エラー：署名シークレットが設定されていません。管理者に連絡してください。',
     errGenericIssue: '発行処理中にエラーが発生しました。',
     metaStudentId: '学籍番号',
     metaIssuedAt: '発行日時',
     metaGps: '現在地 (GPS)',
+    metaGpsSkipped: '取得なし',
     metaExt: '追加情報',
     metaExtOn: 'ON（含む）',
     metaExtOff: 'OFF',
@@ -171,6 +186,9 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     docTitle: 'Attendance Fingerprint Generator',
     headerTitle: 'Attendance Fingerprint',
     headerSubtitle: 'Generate a verifiable attendance code from your location, timestamp, and device info.',
+    headerSubtitleOtp: 'Generate a verifiable attendance code from your attendance code, timestamp, and device info (no GPS required).',
+    modeBadgeBoth: 'Dynamic Code + GPS Mode',
+    modeBadgeOtp: 'Dynamic Code Only Mode (No GPS)',
     inappTitle: 'Please open in your default browser',
     inappBodyBefore:
       'In-app browsers (such as LINE) may fail to obtain location or save your device ID. Open this page in ',
@@ -183,6 +201,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     classCodeLabel: 'Attendance Code',
     badgeOpt: 'Optional',
     classCodePlaceholder: 'Enter only if instructed by your instructor',
+    classCodePlaceholderOtp: 'Enter the 6-character code shown on screen',
     extRecommendedNote: 'This course asks you to enable "Include additional device info" before generating.',
     extCheckboxLabel: 'Include additional device info (device hash)',
     extHint: 'Off by default. Turn this on only when instructed by your instructor.',
@@ -203,6 +222,8 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     privacyItem1Label: 'Data collected',
     privacyItem1Body:
       ': Student ID, attendance code, current GPS location & accuracy, timestamp, browser-stored device UUID, and browser User-Agent. Only if "Include additional device info" is enabled, a hardware/rendering hash derived from screen size and Canvas/WebGL is included.',
+    privacyItem1BodyOtp:
+      ': Student ID, attendance code, timestamp, browser-stored device UUID, and browser User-Agent (GPS location is NOT collected in this mode). Only if "Include additional device info" is enabled, a hardware/rendering hash derived from screen size and Canvas/WebGL is included.',
     privacyItem2Label: 'Purpose',
     privacyItem2Body: ': Used solely for class attendance verification and preventing proxy submissions or tampering.',
     privacyItem3Label: 'Destination',
@@ -219,11 +240,13 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     modalCancel: 'Cancel',
     modalConfirm: 'Agree & Enable',
     errNoStudentId: 'Please enter your Student ID.',
+    errNoClassCode: 'Please enter the 6-character attendance code shown on screen.',
     errNoSecret: 'Configuration error: signing secret is missing. Please contact your instructor.',
     errGenericIssue: 'An error occurred while generating the fingerprint.',
     metaStudentId: 'Student ID',
     metaIssuedAt: 'Issued At',
     metaGps: 'Location (GPS)',
+    metaGpsSkipped: 'Not used',
     metaExt: 'Extra Info',
     metaExtOn: 'ON (Included)',
     metaExtOff: 'OFF',
