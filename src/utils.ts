@@ -18,6 +18,7 @@ export function parseUrlParams(search: string): UrlPresetParams {
   const rawCode = params.get('code') ?? '';
   const rawExt = params.get('ext') ?? '';
   const rawLang = (params.get('lang') ?? '').trim().toLowerCase();
+  const rawMode = (params.get('mode') ?? '').trim().toLowerCase();
 
   const result: UrlPresetParams = {
     to: rawTo.trim(),
@@ -28,6 +29,9 @@ export function parseUrlParams(search: string): UrlPresetParams {
 
   if (rawLang === 'ja' || rawLang === 'en') {
     result.lang = rawLang;
+  }
+  if (rawMode === 'gps' || rawMode === 'both' || rawMode === 'otp') {
+    result.mode = rawMode;
   }
   return result;
 }
@@ -51,6 +55,8 @@ export function gpsStatusLabel(st: GpsStatus, lang: Lang = 'ja'): string {
         return 'Location unavailable';
       case 'unsupported':
         return 'Not supported';
+      case 'skipped':
+        return 'Not required (OTP mode)';
     }
   }
   switch (st) {
@@ -64,6 +70,8 @@ export function gpsStatusLabel(st: GpsStatus, lang: Lang = 'ja'): string {
       return '現在地を取得できませんでした';
     case 'unsupported':
       return 'このブラウザは位置情報取得に対応していません';
+    case 'skipped':
+      return '取得なし（動的コードモード）';
   }
 }
 
@@ -78,22 +86,34 @@ export function buildMailBody(
   lang: Lang = 'ja'
 ): string {
   if (lang === 'en') {
+    const gpsText =
+      entry.gpsSt === 'ok'
+        ? 'Obtained'
+        : entry.gpsSt === 'skipped'
+          ? 'Not required'
+          : `Unavailable (${entry.gpsSt})`;
     return [
       `Student ID: ${entry.sid}`,
       `Attendance Code: ${entry.cd || '(None)'}`,
       `Issued At: ${formatTimestampJst(entry.ts)}`,
-      `Location (GPS): ${entry.gpsSt === 'ok' ? 'Obtained' : `Unavailable (${entry.gpsSt})`}`,
+      `Location (GPS): ${gpsText}`,
       '',
       '--- Attendance Fingerprint ---',
       entry.token,
     ].join('\n');
   }
 
+  const gpsText =
+    entry.gpsSt === 'ok'
+      ? '取得済'
+      : entry.gpsSt === 'skipped'
+        ? '取得なし'
+        : `未取得 (${entry.gpsSt})`;
   return [
     `学籍番号: ${entry.sid}`,
     `出席コード: ${entry.cd || '(未入力)'}`,
     `発行日時: ${formatTimestampJst(entry.ts)}`,
-    `位置情報: ${entry.gpsSt === 'ok' ? '取得済' : `未取得 (${entry.gpsSt})`}`,
+    `位置情報: ${gpsText}`,
     '',
     '--- 出席フィンガープリント ---',
     entry.token,

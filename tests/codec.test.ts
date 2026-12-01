@@ -3,7 +3,7 @@ import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/c
 import { collectGps } from '../src/collectors';
 import { base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
-import { buildMailBody, buildMailtoUrl, formatTimestampJst, normalizeInput, parseUrlParams } from '../src/utils';
+import { buildMailBody, buildMailtoUrl, formatTimestampJst, gpsStatusLabel, normalizeInput, parseUrlParams } from '../src/utils';
 
 describe('crypto & codec', () => {
   it('computes standard SHA-256 hex digest', () => {
@@ -142,6 +142,21 @@ describe('utils', () => {
     expect(bodyEn).toContain('Student ID: 26A1234');
     expect(bodyEn).toContain('Location (GPS): Unavailable (timeout)');
     expect(bodyEn).toContain('--- Attendance Fingerprint ---');
+  });
+
+  it('parses ?mode=both / ?mode=otp and handles skipped GPS status', () => {
+    expect(parseUrlParams('?mode=both').mode).toBe('both');
+    expect(parseUrlParams('?mode=OTP').mode).toBe('otp');
+    expect(parseUrlParams('?mode=invalid').mode).toBeUndefined();
+
+    expect(gpsStatusLabel('skipped', 'ja')).toBe('取得なし（動的コードモード）');
+    expect(gpsStatusLabel('skipped', 'en')).toBe('Not required (OTP mode)');
+
+    const bodyJa = buildMailBody({ sid: '26A1234', cd: 'K7M4P2', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'ja');
+    expect(bodyJa).toContain('位置情報: 取得なし');
+
+    const bodyEn = buildMailBody({ sid: '26A1234', cd: 'K7M4P2', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'en');
+    expect(bodyEn).toContain('Location (GPS): Not required');
   });
 });
 

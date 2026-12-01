@@ -15,9 +15,10 @@
             <button id="lang-en-btn" type="button" class="lang-btn">EN</button>
           </div>
         </div>
-        <p class="subtitle" data-i18n="headerSubtitle">
+        <p id="header-subtitle" class="subtitle" data-i18n="headerSubtitle">
           現在地・時刻・端末情報から出席確認用のフィンガープリントを発行します。
         </p>
+        <div id="mode-badge" class="mode-badge hidden"></div>
       </header>
 
       <div id="inapp-warning" class="banner banner-warn hidden" role="alert">
@@ -51,7 +52,7 @@
           <div class="field">
             <label for="class-code">
               <span data-i18n="classCodeLabel">出席コード</span>
-              <span class="badge-opt" data-i18n="badgeOpt">任意</span>
+              <span id="class-code-badge" class="badge-opt" data-i18n="badgeOpt">任意</span>
             </label>
             <input
               id="class-code"
@@ -133,7 +134,7 @@
         <h3 data-i18n="privacyTitle">取得する情報とプライバシーについて</h3>
         <ul>
           <li>
-            <strong data-i18n="privacyItem1Label">取得する情報</strong><span data-i18n="privacyItem1Body">: 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。</span>
+            <strong data-i18n="privacyItem1Label">取得する情報</strong><span id="privacy-item1-body" data-i18n="privacyItem1Body">: 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。</span>
           </li>
           <li>
             <strong data-i18n="privacyItem2Label">利用目的</strong><span data-i18n="privacyItem2Body">: 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。</span>

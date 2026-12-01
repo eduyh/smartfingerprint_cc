@@ -1,6 +1,8 @@
 import type { Lang } from './i18n';
 
-export type GpsStatus = 'ok' | 'denied' | 'timeout' | 'unavailable' | 'unsupported';
+export type GpsStatus = 'ok' | 'denied' | 'timeout' | 'unavailable' | 'unsupported' | 'skipped';
+
+export type AttendanceMode = 'gps' | 'both' | 'otp';
 
 export interface GpsInfo {
   st: GpsStatus;
@@ -46,4 +48,5 @@ export interface UrlPresetParams {
   code: string;
   ext: boolean;
   lang?: Lang;
+  mode?: AttendanceMode;
 }
