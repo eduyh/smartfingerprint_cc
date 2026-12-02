@@ -79,6 +79,7 @@ function applyModeConfig(): void {
     classCodeBadge.className = 'badge-req';
     classCodeBadge.dataset.i18n = 'badgeReq';
     classCodeInput.required = true;
+    classCodeInput.inputMode = 'numeric';
     classCodeInput.dataset.i18nPlaceholder = 'classCodePlaceholderOtp';
     modeBadge.classList.remove('hidden');
     modeBadge.dataset.i18n = activeMode === 'otp' ? 'modeBadgeOtp' : 'modeBadgeBoth';
