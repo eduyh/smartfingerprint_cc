@@ -3,7 +3,19 @@ import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/c
 import { collectGps } from '../src/collectors';
 import { base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
-import { buildMailBody, buildMailtoUrl, formatTimestampJst, gpsStatusLabel, normalizeInput, parseUrlParams } from '../src/utils';
+import {
+  attachRefTagToUrl,
+  buildMailBody,
+  buildMailtoUrl,
+  evaluateQrAccess,
+  formatTimestampJst,
+  gpsStatusLabel,
+  makeRefTag,
+  normalizeInput,
+  parseUrlParams,
+  QR_MAX_AGE_SEC,
+  signQrParams,
+} from '../src/utils';
 
 describe('crypto & codec', () => {
   it('computes standard SHA-256 hex digest', () => {
@@ -17,6 +29,8 @@ describe('crypto & codec', () => {
       v: 1,
       sid: '26A0001',
       cd: 'CS101',
+      sb: 'IT基礎1-10',
+      md: 'otp',
       uid: '11111111-1111-4111-8111-111111111111',
       seq: 2,
       ts: 1764462000,
@@ -155,6 +169,53 @@ describe('utils', () => {
 
     const bodyEn = buildMailBody({ sid: '26A1234', cd: '1234', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'en');
     expect(bodyEn).toBe('SF1.x.y');
+  });
+
+  it('enforces QR-only gate, HMAC signature verification, 90-second expiry, and stealth k ref tag', () => {
+    const secret = 'test-qr-secret-xyz';
+    const qt = 1764462000;
+    const qs = signQrParams({
+      secret,
+      mode: 'otp',
+      subj: 'IT基礎1-10',
+      code: '',
+      ext: true,
+      qt,
+    });
+
+    expect(QR_MAX_AGE_SEC).toBe(90);
+    // パラメータなし（または lang のみ）-> missing_qr
+    expect(evaluateQrAccess(parseUrlParams(''), secret, qt)).toBe('missing_qr');
+    expect(evaluateQrAccess(parseUrlParams('?lang=ja'), secret, qt)).toBe('missing_qr');
+
+    const validUrl = `https://example.ac.jp/index.html?subj=${encodeURIComponent('IT基礎1-10')}&mode=otp&ext=1&qt=${qt}&qs=${qs}`;
+    const parsedValid = parseUrlParams(new URL(validUrl).search);
+    expect(parsedValid.qt).toBe(qt);
+    expect(parsedValid.qs).toBe(qs);
+
+    // 90秒以内（89秒）-> ok
+    expect(evaluateQrAccess(parsedValid, secret, qt + QR_MAX_AGE_SEC - 1)).toBe('ok');
+    // 90秒超過（91秒）-> expired
+    expect(evaluateQrAccess(parsedValid, secret, qt + QR_MAX_AGE_SEC + 1)).toBe('expired');
+
+    // 発行後に付与される枝タグ &k= は 8桁16進で、付与後も qs 署名は有効のまま維持される
+    const tag = makeRefTag(secret, '11111111-1111-4111-8111-111111111111');
+    expect(tag).toMatch(/^[a-f0-9]{8}$/);
+    const urlWithTag = attachRefTagToUrl(validUrl, tag);
+    const parsedWithTag = parseUrlParams(new URL(urlWithTag).search);
+    expect(parsedWithTag.k).toBe(tag);
+    expect(evaluateQrAccess(parsedWithTag, secret, qt + 30)).toBe('ok');
+
+    // パラメータ改ざん -> invalid_sig
+    const tamperedSubj = parseUrlParams(
+      `?subj=${encodeURIComponent('別講義')}&mode=otp&ext=1&qt=${qt}&qs=${qs}`
+    );
+    expect(evaluateQrAccess(tamperedSubj, secret, qt + 10)).toBe('invalid_sig');
+
+    const tamperedQt = parseUrlParams(
+      `?subj=${encodeURIComponent('IT基礎1-10')}&mode=otp&ext=1&qt=${qt + 600}&qs=${qs}`
+    );
+    expect(evaluateQrAccess(tamperedQt, secret, qt + 610)).toBe('invalid_sig');
   });
 });
 

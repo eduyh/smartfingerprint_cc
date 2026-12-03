@@ -18,9 +18,12 @@ import {
 } from './storage';
 import type { AttendanceMode, FingerprintPayload, GpsInfo, GpsStatus, IssuedResult } from './types';
 import {
+  attachRefTagToUrl,
   buildMailtoUrl,
+  evaluateQrAccess,
   formatTimestampJst,
   gpsStatusLabel,
+  makeRefTag,
   normalizeInput,
   parseUrlParams,
 } from './utils';
@@ -39,6 +42,21 @@ const langEnBtn = getEl<HTMLButtonElement>('lang-en-btn');
 const headerSubtitle = getEl<HTMLParagraphElement>('header-subtitle');
 const modeBadge = getEl<HTMLDivElement>('mode-badge');
 const inappWarning = getEl<HTMLDivElement>('inapp-warning');
+const qrGateCard = getEl<HTMLElement>('qr-gate-card');
+const qrGateTitle = getEl<HTMLHeadingElement>('qr-gate-title');
+const qrGateBody = getEl<HTMLParagraphElement>('qr-gate-body');
+const qrGateHint = getEl<HTMLParagraphElement>('qr-gate-hint');
+const registerCard = getEl<HTMLElement>('register-card');
+const registerForm = getEl<HTMLFormElement>('register-form');
+const regStudentIdInput = getEl<HTMLInputElement>('reg-student-id');
+const regError = getEl<HTMLParagraphElement>('reg-error');
+const registeredCard = getEl<HTMLElement>('registered-card');
+const registeredSidDisplay = getEl<HTMLDivElement>('registered-sid-display');
+const editRegSidBtn = getEl<HTMLButtonElement>('edit-reg-sid-btn');
+const autoStatusCard = getEl<HTMLElement>('auto-status-card');
+const autoStatusText = getEl<HTMLParagraphElement>('auto-status-text');
+const autoSkipGpsBtn = getEl<HTMLButtonElement>('auto-skip-gps-btn');
+const issueCard = getEl<HTMLElement>('issue-card');
 const form = getEl<HTMLFormElement>('issue-form');
 const studentIdInput = getEl<HTMLInputElement>('student-id');
 const classCodeInput = getEl<HTMLInputElement>('class-code');
@@ -60,11 +78,15 @@ const tokenOutput = getEl<HTMLTextAreaElement>('token-output');
 const mailtoBtn = getEl<HTMLAnchorElement>('mailto-btn');
 const copyTokenBtn = getEl<HTMLButtonElement>('copy-token-btn');
 const copyFeedback = getEl<HTMLParagraphElement>('copy-feedback');
+const editResultSidBtn = getEl<HTMLButtonElement>('edit-result-sid-btn');
+
+type UiView = 'gate' | 'register' | 'registered' | 'auto' | 'manual' | 'result';
 
 const preset = parseUrlParams(window.location.search);
 const activeMode: AttendanceMode = preset.mode ?? 'gps';
 let currentLang: Lang = detectInitialLang(preset.lang);
 let currentEntry: IssuedResult | null = null;
+let uiView: UiView = 'manual';
 let isIssuing = false;
 let gpsAbortController: AbortController | null = null;
 
@@ -82,6 +104,44 @@ function applyModeConfig(): void {
     headerSubtitle.dataset.i18n = 'headerSubtitleOtp';
     privacyItem1Body.dataset.i18n = 'privacyItem1BodyOtp';
   }
+}
+
+function showView(view: UiView): void {
+  uiView = view;
+  qrGateCard.classList.toggle('hidden', view !== 'gate');
+  registerCard.classList.toggle('hidden', view !== 'register');
+  registeredCard.classList.toggle('hidden', view !== 'registered');
+  autoStatusCard.classList.toggle('hidden', view !== 'auto');
+  issueCard.classList.toggle('hidden', view !== 'manual');
+  resultSection.classList.toggle('hidden', view !== 'result');
+}
+
+function refreshQrGate(nowSec: number = Math.floor(Date.now() / 1000)): boolean {
+  const m = msg();
+  const status = evaluateQrAccess(preset, SIGN_SECRET, nowSec);
+  if (status === 'ok') {
+    qrGateCard.classList.remove('is-error');
+    return true;
+  }
+
+  inappWarning.classList.add('hidden');
+  showView('gate');
+  qrGateCard.classList.toggle('is-error', status !== 'missing_qr');
+
+  if (status === 'expired') {
+    qrGateTitle.textContent = m.qrGateExpiredTitle;
+    qrGateBody.textContent = m.qrGateExpiredBody;
+    qrGateHint.textContent = m.qrGateExpiredHint;
+  } else if (status === 'invalid_sig') {
+    qrGateTitle.textContent = m.qrGateInvalidTitle;
+    qrGateBody.textContent = m.qrGateInvalidBody;
+    qrGateHint.textContent = m.qrGateInvalidHint;
+  } else {
+    qrGateTitle.textContent = m.qrGateMissingTitle;
+    qrGateBody.textContent = m.qrGateMissingBody;
+    qrGateHint.textContent = m.qrGateMissingHint;
+  }
+  return false;
 }
 
 function msg() {
@@ -138,14 +198,22 @@ function applyLanguage(lang: Lang): void {
   if (currentEntry) {
     showResult(currentEntry);
   }
+  if (uiView === 'gate') {
+    refreshQrGate();
+  }
+}
+
+function openRegisterView(prefillSid: string): void {
+  currentEntry = null;
+  regError.textContent = '';
+  regError.classList.add('hidden');
+  regStudentIdInput.value = prefillSid;
+  showView('register');
+  regStudentIdInput.focus();
 }
 
 function initPage(): void {
   applyModeConfig();
-
-  if (isInAppBrowser(navigator.userAgent)) {
-    inappWarning.classList.remove('hidden');
-  }
 
   const savedSid = loadStudentId();
   if (savedSid) {
@@ -155,7 +223,33 @@ function initPage(): void {
     classCodeInput.value = preset.code;
   }
 
+  const gateOk = evaluateQrAccess(preset, SIGN_SECRET) === 'ok';
+  if (!gateOk) {
+    uiView = 'gate';
+    applyLanguage(currentLang);
+    refreshQrGate();
+    return;
+  }
+
+  if (isInAppBrowser(navigator.userAgent)) {
+    inappWarning.classList.remove('hidden');
+  }
+
+  if (!savedSid) {
+    uiView = 'register';
+    applyLanguage(currentLang);
+    showView('register');
+    regStudentIdInput.focus();
+    return;
+  }
+
+  const canAutoIssue = activeMode === 'gps' || Boolean(preset.code);
+  uiView = canAutoIssue ? 'auto' : 'manual';
   applyLanguage(currentLang);
+  showView(uiView);
+  if (canAutoIssue) {
+    void runIssue({ auto: true });
+  }
 }
 
 function showError(text: string): void {
@@ -200,7 +294,7 @@ function createMetaItem(label: string, value: string): HTMLDivElement {
 function showResult(entry: IssuedResult): void {
   const m = msg();
   currentEntry = entry;
-  resultSection.classList.remove('hidden');
+  showView('result');
   copyFeedback.textContent = '';
 
   // GPSのみモード時のみ未取得警告＆再発行ボタンを表示。bothモードは確認なしでそのまま進める
@@ -252,10 +346,12 @@ async function copyText(text: string, label: string): Promise<void> {
   }
 }
 
-async function runIssue(): Promise<void> {
+async function runIssue(opts?: { auto?: boolean }): Promise<void> {
   if (isIssuing) return;
+  if (!refreshQrGate()) return;
   clearError();
   const m = msg();
+  const isAuto = Boolean(opts?.auto);
 
   const sid = normalizeInput(studentIdInput.value);
   const cd = normalizeInput(classCodeInput.value);
@@ -263,18 +359,19 @@ async function runIssue(): Promise<void> {
   classCodeInput.value = cd;
 
   if (!sid) {
-    showError(m.errNoStudentId);
-    studentIdInput.focus();
+    openRegisterView('');
     return;
   }
 
   if ((activeMode === 'both' || activeMode === 'otp') && !cd) {
+    showView('manual');
     showError(m.errNoClassCode);
     classCodeInput.focus();
     return;
   }
 
   if (!SIGN_SECRET) {
+    showView('manual');
     showError(m.errNoSecret);
     return;
   }
@@ -286,11 +383,18 @@ async function runIssue(): Promise<void> {
   retryGpsBtn.disabled = true;
   skipGpsBtn.classList.add('hidden');
   skipGpsBtn.disabled = false;
+  autoSkipGpsBtn.classList.add('hidden');
+  autoSkipGpsBtn.disabled = false;
 
   const needGps = activeMode !== 'otp';
+  const startMsg = needGps ? m.statusAcquiring : m.statusGenerating;
   issueBtnLabel.textContent = needGps ? m.issueBtnAcquiring : m.statusGenerating;
-  statusText.textContent = needGps ? m.statusAcquiring : m.statusGenerating;
+  statusText.textContent = startMsg;
   statusText.classList.remove('hidden');
+  autoStatusText.textContent = startMsg;
+  if (isAuto) {
+    showView('auto');
+  }
 
   const controller = new AbortController();
   gpsAbortController = controller;
@@ -298,6 +402,7 @@ async function runIssue(): Promise<void> {
     ? window.setTimeout(() => {
         if (isIssuing && !controller.signal.aborted) {
           skipGpsBtn.classList.remove('hidden');
+          autoSkipGpsBtn.classList.remove('hidden');
         }
       }, 3000)
     : undefined;
@@ -315,6 +420,7 @@ async function runIssue(): Promise<void> {
           onPhase: (phase) => {
             if (phase === 'low' && !controller.signal.aborted) {
               statusText.textContent = msg().statusLowAcc;
+              autoStatusText.textContent = msg().statusLowAcc;
             }
           },
         })
@@ -329,9 +435,12 @@ async function runIssue(): Promise<void> {
 
     if (skipTimer !== undefined) window.clearTimeout(skipTimer);
     skipGpsBtn.classList.add('hidden');
+    autoSkipGpsBtn.classList.add('hidden');
     statusText.textContent = msg().statusGenerating;
+    autoStatusText.textContent = msg().statusGenerating;
 
     const uid = getOrCreateDeviceUuid();
+    const myRefTag = makeRefTag(SIGN_SECRET, uid);
     const seq = incrementIssueSeq();
     const flags = collectReferenceFlags({ ua, gps, lowQuota });
 
@@ -339,6 +448,7 @@ async function runIssue(): Promise<void> {
       v: 1,
       sid,
       cd,
+      md: activeMode,
       uid,
       seq,
       ts,
@@ -346,6 +456,9 @@ async function runIssue(): Promise<void> {
       ua,
     };
 
+    if (preset.subj) payload.sb = preset.subj;
+    if (preset.qt !== undefined) payload.qt = preset.qt;
+    if (preset.k && preset.k !== myRefTag) payload.rf = preset.k;
     if (skew !== undefined) payload.sk = skew;
     if (mdl) payload.mdl = mdl;
     if (flags.length > 0) payload.fl = flags;
@@ -356,6 +469,12 @@ async function runIssue(): Promise<void> {
     }
 
     const token = await encodeFingerprint(payload, SIGN_SECRET);
+    try {
+      const nextUrl = attachRefTagToUrl(window.location.href, myRefTag);
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // ignore history API errors
+    }
     const entry: IssuedResult = {
       token,
       sid,
@@ -372,6 +491,7 @@ async function runIssue(): Promise<void> {
     resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (err) {
     const text = err instanceof Error ? err.message : msg().errGenericIssue;
+    showView('manual');
     showError(text);
   } finally {
     if (skipTimer !== undefined) window.clearTimeout(skipTimer);
@@ -381,6 +501,8 @@ async function runIssue(): Promise<void> {
     retryGpsBtn.disabled = false;
     skipGpsBtn.classList.add('hidden');
     skipGpsBtn.disabled = false;
+    autoSkipGpsBtn.classList.add('hidden');
+    autoSkipGpsBtn.disabled = false;
     issueBtnLabel.textContent = msg().issueBtnIdle;
     statusText.classList.add('hidden');
   }
@@ -388,6 +510,41 @@ async function runIssue(): Promise<void> {
 
 langJaBtn.addEventListener('click', () => applyLanguage('ja'));
 langEnBtn.addEventListener('click', () => applyLanguage('en'));
+
+registerForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  regError.textContent = '';
+  regError.classList.add('hidden');
+  const sid = normalizeInput(regStudentIdInput.value);
+  regStudentIdInput.value = sid;
+  if (!sid) {
+    regError.textContent = msg().errNoStudentId;
+    regError.classList.remove('hidden');
+    regStudentIdInput.focus();
+    return;
+  }
+  saveStudentId(sid);
+  studentIdInput.value = sid;
+  const uid = getOrCreateDeviceUuid();
+  if (SIGN_SECRET && !isInAppBrowser(navigator.userAgent)) {
+    try {
+      const tag = makeRefTag(SIGN_SECRET, uid);
+      window.history.replaceState(null, '', attachRefTagToUrl(window.location.href, tag));
+    } catch {
+      // ignore history API errors
+    }
+  }
+  registeredSidDisplay.textContent = sid;
+  showView('registered');
+});
+
+editRegSidBtn.addEventListener('click', () => {
+  openRegisterView(loadStudentId() || normalizeInput(registeredSidDisplay.textContent ?? ''));
+});
+
+editResultSidBtn.addEventListener('click', () => {
+  openRegisterView(loadStudentId() || currentEntry?.sid || '');
+});
 
 studentIdInput.addEventListener('blur', () => {
   const sid = normalizeInput(studentIdInput.value);
@@ -406,12 +563,17 @@ retryGpsBtn.addEventListener('click', () => {
   void runIssue();
 });
 
-skipGpsBtn.addEventListener('click', () => {
+function abortGpsWait(): void {
   if (!gpsAbortController || gpsAbortController.signal.aborted) return;
   skipGpsBtn.disabled = true;
+  autoSkipGpsBtn.disabled = true;
   statusText.textContent = msg().statusSkipping;
+  autoStatusText.textContent = msg().statusSkipping;
   gpsAbortController.abort();
-});
+}
+
+skipGpsBtn.addEventListener('click', abortGpsWait);
+autoSkipGpsBtn.addEventListener('click', abortGpsWait);
 
 copyTokenBtn.addEventListener('click', () => {
   if (!currentEntry) return;

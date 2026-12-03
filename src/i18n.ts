@@ -78,6 +78,23 @@ export interface StudentMessages {
   copySuccess: (label: string) => string;
   copyFailure: string;
   labelToken: string;
+  qrGateMissingTitle: string;
+  qrGateMissingBody: string;
+  qrGateMissingHint: string;
+  qrGateExpiredTitle: string;
+  qrGateExpiredBody: string;
+  qrGateExpiredHint: string;
+  qrGateInvalidTitle: string;
+  qrGateInvalidBody: string;
+  qrGateInvalidHint: string;
+  regTitle: string;
+  regDesc: string;
+  regSubmitBtn: string;
+  regDoneTitle: string;
+  regDoneSidLabel: string;
+  regDoneDesc: string;
+  editSidBtn: string;
+  autoIssuingTitle: string;
 }
 
 export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
@@ -118,9 +135,9 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     privacyTitle: '取得する情報とプライバシーについて',
     privacyItem1Label: '取得する情報',
     privacyItem1Body:
-      ': 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。',
+      ': 講義科目名、学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。',
     privacyItem1BodyOtp:
-      ': 学籍番号、出席コード、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報（このモードでは位置情報GPSは取得しません）。',
+      ': 講義科目名、学籍番号、出席コード、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報（このモードでは位置情報GPSは取得しません）。',
     privacyItem1ExtSentence: '画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
     privacyItem2Label: '利用目的',
     privacyItem2Body: ': 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。',
@@ -145,6 +162,23 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     copySuccess: (label) => `${label}をコピーしました。`,
     copyFailure: '自動コピーに失敗しました。上の枠内を長押しして手動コピーしてください。',
     labelToken: 'フィンガープリント',
+    qrGateMissingTitle: 'QRコードからアクセスしてください',
+    qrGateMissingBody: '出席確認コードの発行には、教員が教室のスクリーン等に投影しているQRコードの読み取りが必要です。',
+    qrGateMissingHint: 'ブックマークや履歴から開いている場合は一度閉じ、カメラ等で最新のQRコードを読み直してください。',
+    qrGateExpiredTitle: 'QRコードの有効期限（90秒）が切れています',
+    qrGateExpiredBody: 'このQRコードは表示から90秒以上経過しているため無効になりました。',
+    qrGateExpiredHint: 'スクリーンに表示されている最新のQRコードをカメラ等で読み直してから再発行してください。',
+    qrGateInvalidTitle: '無効なアクセスURLです',
+    qrGateInvalidBody: 'QRコードのパラメータが破損または改変されているため発行できません。',
+    qrGateInvalidHint: '教員が提示しているQRコードをカメラ等で直接読み取り直してください。',
+    regTitle: '初回登録：学籍番号を入力してください',
+    regDesc: '学籍番号をブラウザに保存したあと、もう一度QRコードを撮影すると自動で出席コードが発行されます。',
+    regSubmitBtn: '学籍番号を登録する',
+    regDoneTitle: '入力完了：再び QR コードを撮影してください',
+    regDoneSidLabel: '登録した学籍番号',
+    regDoneDesc: '番号に間違いがなければ、もう一度スクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。',
+    editSidBtn: '学籍番号を修正する',
+    autoIssuingTitle: '自動発行しています...',
   },
   en: {
     docTitle: 'Attendance Fingerprint Generator',
@@ -184,9 +218,9 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     privacyTitle: 'Data Collection & Privacy',
     privacyItem1Label: 'Data collected',
     privacyItem1Body:
-      ': Student ID, attendance code, current GPS location & accuracy, timestamp, browser-stored device UUID, and browser User-Agent.',
+      ': Course name, student ID, attendance code, current GPS location & accuracy, timestamp, browser-stored device UUID, and browser User-Agent.',
     privacyItem1BodyOtp:
-      ': Student ID, attendance code, timestamp, browser-stored device UUID, and browser User-Agent (GPS location is NOT collected in this mode).',
+      ': Course name, student ID, attendance code, timestamp, browser-stored device UUID, and browser User-Agent (GPS location is NOT collected in this mode).',
     privacyItem1ExtSentence:
       ' A device hash derived from screen size and rendering characteristics is also included.',
     privacyItem2Label: 'Purpose',
@@ -212,5 +246,22 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     copySuccess: (label) => `Copied ${label}.`,
     copyFailure: 'Auto-copy failed. Please press and hold the text box above to copy manually.',
     labelToken: 'fingerprint',
+    qrGateMissingTitle: 'Please scan the classroom QR code',
+    qrGateMissingBody: 'To issue an attendance code, you must open this page by scanning the QR code shown by your instructor.',
+    qrGateMissingHint: 'If you opened a bookmark or browser history, close this tab and scan the latest QR code with your camera.',
+    qrGateExpiredTitle: 'This QR code link has expired (90s limit)',
+    qrGateExpiredBody: 'More than 90 seconds have passed since this QR code was generated, so it is no longer valid.',
+    qrGateExpiredHint: 'Please scan the latest QR code displayed by your instructor to continue.',
+    qrGateInvalidTitle: 'Invalid QR code link',
+    qrGateInvalidBody: 'The QR parameters are corrupted or invalid, so issuance is blocked.',
+    qrGateInvalidHint: 'Please scan the QR code shown by your instructor again directly.',
+    regTitle: 'First-Time Setup: Enter Your Student ID',
+    regDesc: 'Save your Student ID in this browser first, then scan the classroom QR code again to issue automatically.',
+    regSubmitBtn: 'Register Student ID',
+    regDoneTitle: 'Registered: Please scan the QR code again',
+    regDoneSidLabel: 'Registered Student ID',
+    regDoneDesc: 'If this Student ID is correct, scan the QR code on screen once more. Next time, scanning alone will issue automatically.',
+    editSidBtn: 'Edit Student ID',
+    autoIssuingTitle: 'Generating fingerprint...',
   },
 };

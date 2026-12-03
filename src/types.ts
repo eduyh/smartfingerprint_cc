@@ -18,6 +18,10 @@ export interface FingerprintPayload {
   v: 1;
   sid: string;
   cd: string;
+  sb?: string;
+  md?: AttendanceMode;
+  qt?: number;
+  rf?: string;
   uid: string;
   seq: number;
   ts: number;
@@ -49,4 +53,7 @@ export interface UrlPresetParams {
   ext: boolean;
   lang?: Lang;
   mode?: AttendanceMode;
+  qt?: number;
+  qs?: string;
+  k?: string;
 }

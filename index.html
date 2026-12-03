@@ -29,7 +29,72 @@
         </p>
       </div>
 
-      <section class="card">
+      <section id="qr-gate-card" class="card qr-gate-card hidden" role="alert">
+        <h2 id="qr-gate-title" class="qr-gate-title">QRコードからアクセスしてください</h2>
+        <p id="qr-gate-body" class="qr-gate-body">
+          出席確認コードの発行には、教員が教室のスクリーン等に投影しているQRコードの読み取りが必要です。
+        </p>
+        <p id="qr-gate-hint" class="qr-gate-hint">
+          ブックマークや履歴から開いている場合は一度閉じ、カメラ等で最新のQRコードを読み直してください。
+        </p>
+      </section>
+
+      <section id="register-card" class="card hidden">
+        <h2 data-i18n="regTitle">初回登録：学籍番号を入力してください</h2>
+        <p class="hint" data-i18n="regDesc">
+          学籍番号を一度ブラウザに保存したあと、もう一度QRコードを撮影すると自動で出席コードが発行されます。
+        </p>
+        <form id="register-form" novalidate>
+          <div class="field">
+            <label for="reg-student-id">
+              <span data-i18n="studentIdLabel">学籍番号</span>
+              <span class="badge-req" data-i18n="badgeReq">必須</span>
+            </label>
+            <input
+              id="reg-student-id"
+              name="regStudentId"
+              type="text"
+              autocomplete="username"
+              autocapitalize="characters"
+              placeholder="例: 26A1234"
+              data-i18n-placeholder="studentIdPlaceholder"
+              required
+            />
+          </div>
+          <p id="reg-error" class="error-text hidden" role="alert"></p>
+          <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-lg" data-i18n="regSubmitBtn">
+            学籍番号を登録する
+          </button>
+        </form>
+      </section>
+
+      <section id="registered-card" class="card registered-card hidden" aria-live="polite">
+        <h2 class="registered-title" data-i18n="regDoneTitle">入力完了：再び QR コードを撮影してください</h2>
+        <p class="registered-label" data-i18n="regDoneSidLabel">登録した学籍番号</p>
+        <div id="registered-sid-display" class="registered-sid-display"></div>
+        <p class="registered-desc" data-i18n="regDoneDesc">
+          番号に間違いがなければ、もう一度スクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。
+        </p>
+        <button id="edit-reg-sid-btn" type="button" class="btn btn-outline" data-i18n="editSidBtn">
+          学籍番号を修正する
+        </button>
+      </section>
+
+      <section id="auto-status-card" class="card hidden" aria-live="polite">
+        <h2 data-i18n="autoIssuingTitle">自動発行しています...</h2>
+        <p id="auto-status-text" class="status-text"></p>
+        <button
+          id="auto-skip-gps-btn"
+          type="button"
+          class="btn btn-outline btn-sm hidden"
+          style="margin-top: 8px"
+          data-i18n="skipGpsBtn"
+        >
+          位置情報なしで今すぐ発行する
+        </button>
+      </section>
+
+      <section id="issue-card" class="card hidden">
         <form id="issue-form" novalidate>
           <div class="field">
             <label for="student-id">
@@ -121,13 +186,18 @@
           </p>
         </div>
         <p id="copy-feedback" class="copy-feedback" aria-live="polite"></p>
+        <div class="result-edit-row">
+          <button id="edit-result-sid-btn" type="button" class="link-btn" data-i18n="editSidBtn">
+            学籍番号を修正する
+          </button>
+        </div>
       </section>
 
       <footer class="privacy-footer">
         <h3 data-i18n="privacyTitle">取得する情報とプライバシーについて</h3>
         <ul>
           <li>
-            <strong data-i18n="privacyItem1Label">取得する情報</strong><span id="privacy-item1-body" data-i18n="privacyItem1Body">: 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。</span>
+            <strong data-i18n="privacyItem1Label">取得する情報</strong><span id="privacy-item1-body" data-i18n="privacyItem1Body">: 講義科目名、学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。</span>
           </li>
           <li>
             <strong data-i18n="privacyItem2Label">利用目的</strong><span data-i18n="privacyItem2Body">: 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。</span>
