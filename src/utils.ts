@@ -1,5 +1,10 @@
+import { base64UrlEncode, hmacSha256, utf8ToBytes } from './crypto';
 import type { Lang } from './i18n';
-import type { GpsStatus, UrlPresetParams } from './types';
+import type { AttendanceMode, GpsStatus, UrlPresetParams } from './types';
+
+export const QR_MAX_AGE_SEC = 90;
+
+export type QrAccessStatus = 'ok' | 'missing_qr' | 'invalid_sig' | 'expired';
 
 /**
  * 全角英数字・記号を半角に変換し、前後空白をトリムする。
@@ -19,6 +24,9 @@ export function parseUrlParams(search: string): UrlPresetParams {
   const rawExt = params.get('ext') ?? '';
   const rawLang = (params.get('lang') ?? '').trim().toLowerCase();
   const rawMode = (params.get('mode') ?? '').trim().toLowerCase();
+  const rawQt = (params.get('qt') ?? '').trim();
+  const rawQs = (params.get('qs') ?? '').trim();
+  const rawK = (params.get('k') ?? '').trim().toLowerCase();
 
   const result: UrlPresetParams = {
     to: rawTo.trim(),
@@ -33,7 +41,87 @@ export function parseUrlParams(search: string): UrlPresetParams {
   if (rawMode === 'gps' || rawMode === 'both' || rawMode === 'otp') {
     result.mode = rawMode;
   }
+  if (/^\d+$/.test(rawQt)) {
+    const numQt = Number(rawQt);
+    if (Number.isFinite(numQt) && numQt > 0) {
+      result.qt = Math.floor(numQt);
+    }
+  }
+  if (rawQs) {
+    result.qs = rawQs;
+  }
+  if (/^[a-f0-9]{8}$/.test(rawK)) {
+    result.k = rawK;
+  }
   return result;
+}
+
+export function makeRefTag(secret: string, uid: string): string {
+  const mac = hmacSha256(utf8ToBytes(secret), utf8ToBytes(`REF1|${uid}`));
+  let hex = '';
+  for (let i = 0; i < 4; i++) {
+    hex += mac[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+export function attachRefTagToUrl(currentHref: string, tag: string): string {
+  const url = new URL(currentHref);
+  url.searchParams.set('k', tag);
+  return url.toString();
+}
+
+export function signQrParams(params: {
+  secret: string;
+  mode?: AttendanceMode;
+  subj: string;
+  code: string;
+  ext: boolean;
+  qt: number;
+}): string {
+  const effectiveMode: AttendanceMode = params.mode === 'both' || params.mode === 'otp' ? params.mode : 'gps';
+  const safeQt = Math.floor(params.qt);
+  const msg = `QR1|${effectiveMode}|${params.subj.trim()}|${params.code.trim()}|${params.ext ? '1' : '0'}|${safeQt}`;
+  const mac = hmacSha256(utf8ToBytes(params.secret), utf8ToBytes(msg)).subarray(0, 8);
+  return base64UrlEncode(mac);
+}
+
+export function verifyQrSignature(preset: UrlPresetParams, secret: string): boolean {
+  if (preset.qt === undefined || !preset.qs) return false;
+  const expected = signQrParams({
+    secret,
+    mode: preset.mode,
+    subj: preset.subj,
+    code: preset.code,
+    ext: preset.ext,
+    qt: preset.qt,
+  });
+  if (expected.length !== preset.qs.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ preset.qs.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function evaluateQrAccess(
+  preset: UrlPresetParams,
+  secret: string,
+  nowSec: number = Math.floor(Date.now() / 1000)
+): QrAccessStatus {
+  const hasQrParams = Boolean(preset.subj || preset.mode || preset.code || preset.qt !== undefined);
+  if (!hasQrParams) {
+    return 'missing_qr';
+  }
+  if (preset.qt !== undefined) {
+    if (secret && !verifyQrSignature(preset, secret)) {
+      return 'invalid_sig';
+    }
+    if (Math.abs(nowSec - preset.qt) > QR_MAX_AGE_SEC) {
+      return 'expired';
+    }
+  }
+  return 'ok';
 }
 
 export function formatTimestampJst(unixSec: number): string {
