@@ -45,9 +45,6 @@ export interface StudentMessages {
   badgeOpt: string;
   classCodePlaceholder: string;
   classCodePlaceholderOtp: string;
-  extRecommendedNote: string;
-  extCheckboxLabel: string;
-  extHint: string;
   issueBtnIdle: string;
   issueBtnAcquiring: string;
   skipGpsBtn: string;
@@ -61,36 +58,21 @@ export interface StudentMessages {
   tokenAriaLabel: string;
   mailtoBtn: string;
   copyTokenBtn: string;
+  submitInstruction: string;
   privacyTitle: string;
   privacyItem1Label: string;
   privacyItem1Body: string;
   privacyItem1BodyOtp: string;
+  privacyItem1ExtSentence: string;
   privacyItem2Label: string;
   privacyItem2Body: string;
   privacyItem3Label: string;
   privacyItem3Body: string;
-  modalTitle: string;
-  modalIntroBefore: string;
-  modalIntroStrong: string;
-  modalIntroAfter: string;
-  modalBullet1: string;
-  modalBullet2: string;
-  modalNote: string;
-  modalCancel: string;
-  modalConfirm: string;
   errNoStudentId: string;
   errNoClassCode: string;
   errNoSecret: string;
   errGenericIssue: string;
-  metaStudentId: string;
   metaIssuedAt: string;
-  metaGps: string;
-  metaGpsSkipped: string;
-  metaExt: string;
-  metaExtOn: string;
-  metaExtOff: string;
-  gpsOkWithAcc: (acc: string) => string;
-  gpsMissingWithCode: (st: string) => string;
   gpsWarningTitle: (statusText: string) => string;
   gpsAdvice: Record<'denied' | 'timeout' | 'unavailable' | 'unsupported', string>;
   copySuccess: (label: string) => string;
@@ -118,9 +100,6 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     badgeOpt: '任意',
     classCodePlaceholder: '教員から指示がある場合のみ入力',
     classCodePlaceholderOtp: '黒板・スクリーンに表示された4桁の数字を入力',
-    extRecommendedNote: 'この講義では「追加の情報を含める」をオンにして発行するよう案内されています。',
-    extCheckboxLabel: '追加の情報を含める（端末特性ハッシュ）',
-    extHint: '通常はオフです。教員の指示がある講義のみオンにしてください。',
     issueBtnIdle: 'フィンガープリントを発行する',
     issueBtnAcquiring: '現在地を取得中...',
     skipGpsBtn: '位置情報なしで今すぐ発行する',
@@ -132,41 +111,26 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     retryGpsBtn: '位置情報を許可して再発行する',
     tokenLabel: '発行されたフィンガープリント',
     tokenAriaLabel: '発行されたフィンガープリント',
-    mailtoBtn: 'メール下書きを作成',
+    mailtoBtn: 'メール下書きに保存',
     copyTokenBtn: 'クリップボードにコピー',
+    submitInstruction:
+      '教員の指示に従ってSF1〜の文字列を所定の箇所に貼り付けてください\n（スクリーンショットではなく文字列を保存して提出してください）',
     privacyTitle: '取得する情報とプライバシーについて',
     privacyItem1Label: '取得する情報',
     privacyItem1Body:
-      ': 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
+      ': 学籍番号、出席コード、現在地（GPS座標・精度）、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報。',
     privacyItem1BodyOtp:
-      ': 学籍番号、出席コード、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報（このモードでは位置情報GPSは取得しません）。「追加の情報を含める」をオンにした場合のみ、画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
+      ': 学籍番号、出席コード、発行日時、端末識別ID（ブラウザ保存）、利用ブラウザ情報（このモードでは位置情報GPSは取得しません）。',
+    privacyItem1ExtSentence: '画面サイズや描画特性から生成した端末特性ハッシュを含めます。',
     privacyItem2Label: '利用目的',
     privacyItem2Body: ': 授業の出欠確認および代返・改ざん等の不正防止のみに利用します。',
     privacyItem3Label: '送信先',
-    privacyItem3Body:
-      ': このページは外部サーバーへデータを一切送信しません。生成されたコードは、あなた自身のメール下書きまたはフォーム入力を通じて提出されます。',
-    modalTitle: '「追加の情報を含める」の確認',
-    modalIntroBefore: 'この設定を有効にすると、重複発行や不正対策のため、通常の項目に加えて以下の情報から生成した',
-    modalIntroStrong: '識別用ハッシュ値',
-    modalIntroAfter: 'をフィンガープリントに含めます。',
-    modalBullet1: '画面解像度・ピクセル比・タイムゾーン・言語・CPUコア数等の端末仕様',
-    modalBullet2: 'ブラウザの描画特性（Canvas / WebGL）から算出したハッシュ値',
-    modalNote: '※ この情報は出席確認・不正防止のみに利用され、このサイトから外部サーバーへ送信されることはありません。',
-    modalCancel: 'キャンセル',
-    modalConfirm: '同意して有効にする',
+    privacyItem3Body: ': このページは外部サーバーへデータを一切送信しません。生成されたコードは、教員の指示に従って提出してください。',
     errNoStudentId: '学籍番号を入力してください。',
     errNoClassCode: '出席コード（画面に表示された4桁の数字）を入力してください。',
     errNoSecret: 'システム設定エラー：署名シークレットが設定されていません。管理者に連絡してください。',
     errGenericIssue: '発行処理中にエラーが発生しました。',
-    metaStudentId: '学籍番号',
     metaIssuedAt: '発行日時',
-    metaGps: '現在地 (GPS)',
-    metaGpsSkipped: '取得なし',
-    metaExt: '追加情報',
-    metaExtOn: 'ON（含む）',
-    metaExtOff: 'OFF',
-    gpsOkWithAcc: (acc) => `取得済（誤差 約${acc}m）`,
-    gpsMissingWithCode: (st) => `未取得（${st}）`,
     gpsWarningTitle: (statusText) => `位置情報を取得できませんでした（${statusText}）`,
     gpsAdvice: {
       denied:
@@ -202,9 +166,6 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     badgeOpt: 'Optional',
     classCodePlaceholder: 'Enter only if instructed by your instructor',
     classCodePlaceholderOtp: 'Enter the 4-digit number shown on screen',
-    extRecommendedNote: 'This course asks you to enable "Include additional device info" before generating.',
-    extCheckboxLabel: 'Include additional device info (device hash)',
-    extHint: 'Off by default. Turn this on only when instructed by your instructor.',
     issueBtnIdle: 'Generate Fingerprint',
     issueBtnAcquiring: 'Getting location...',
     skipGpsBtn: 'Generate now without location',
@@ -216,42 +177,28 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     retryGpsBtn: 'Allow location & regenerate',
     tokenLabel: 'Generated Fingerprint',
     tokenAriaLabel: 'Generated Fingerprint',
-    mailtoBtn: 'Create Email Draft',
+    mailtoBtn: 'Save to Email Draft',
     copyTokenBtn: 'Copy to Clipboard',
+    submitInstruction:
+      'Paste the SF1... text string in the place specified by your instructor.\n(Please submit the text string itself, not a screenshot.)',
     privacyTitle: 'Data Collection & Privacy',
     privacyItem1Label: 'Data collected',
     privacyItem1Body:
-      ': Student ID, attendance code, current GPS location & accuracy, timestamp, browser-stored device UUID, and browser User-Agent. Only if "Include additional device info" is enabled, a hardware/rendering hash derived from screen size and Canvas/WebGL is included.',
+      ': Student ID, attendance code, current GPS location & accuracy, timestamp, browser-stored device UUID, and browser User-Agent.',
     privacyItem1BodyOtp:
-      ': Student ID, attendance code, timestamp, browser-stored device UUID, and browser User-Agent (GPS location is NOT collected in this mode). Only if "Include additional device info" is enabled, a hardware/rendering hash derived from screen size and Canvas/WebGL is included.',
+      ': Student ID, attendance code, timestamp, browser-stored device UUID, and browser User-Agent (GPS location is NOT collected in this mode).',
+    privacyItem1ExtSentence:
+      ' A device hash derived from screen size and rendering characteristics is also included.',
     privacyItem2Label: 'Purpose',
     privacyItem2Body: ': Used solely for class attendance verification and preventing proxy submissions or tampering.',
     privacyItem3Label: 'Destination',
     privacyItem3Body:
-      ': This page never sends data to any external server. The generated code is submitted only when you send your email draft or paste it into your form.',
-    modalTitle: 'Confirm "Include additional device info"',
-    modalIntroBefore: 'Enabling this option adds an ',
-    modalIntroStrong: 'identifying hash',
-    modalIntroAfter: ' derived from the following attributes to help prevent duplicate or proxy submissions:',
-    modalBullet1: 'Device specs such as screen resolution, pixel ratio, timezone, language, and CPU core count',
-    modalBullet2: 'A hash computed from browser rendering characteristics (Canvas / WebGL)',
-    modalNote:
-      '* Used strictly for attendance verification and fraud prevention. Never transmitted from this site to external servers.',
-    modalCancel: 'Cancel',
-    modalConfirm: 'Agree & Enable',
+      ': This page never sends data to any external server. Please submit the generated code as instructed by your instructor.',
     errNoStudentId: 'Please enter your Student ID.',
     errNoClassCode: 'Please enter the 4-digit attendance code shown on screen.',
     errNoSecret: 'Configuration error: signing secret is missing. Please contact your instructor.',
     errGenericIssue: 'An error occurred while generating the fingerprint.',
-    metaStudentId: 'Student ID',
     metaIssuedAt: 'Issued At',
-    metaGps: 'Location (GPS)',
-    metaGpsSkipped: 'Not used',
-    metaExt: 'Extra Info',
-    metaExtOn: 'ON (Included)',
-    metaExtOff: 'OFF',
-    gpsOkWithAcc: (acc) => `Obtained (accuracy ~${acc}m)`,
-    gpsMissingWithCode: (st) => `Unavailable (${st})`,
     gpsWarningTitle: (statusText) => `Could not obtain location (${statusText})`,
     gpsAdvice: {
       denied:

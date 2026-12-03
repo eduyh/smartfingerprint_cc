@@ -77,47 +77,15 @@ export function gpsStatusLabel(st: GpsStatus, lang: Lang = 'ja'): string {
 
 export function buildMailBody(
   entry: {
-    sid: string;
-    cd: string;
-    ts: number;
-    gpsSt: GpsStatus;
+    sid?: string;
+    cd?: string;
+    ts?: number;
+    gpsSt?: GpsStatus;
     token: string;
   },
-  lang: Lang = 'ja'
+  _lang: Lang = 'ja'
 ): string {
-  if (lang === 'en') {
-    const gpsText =
-      entry.gpsSt === 'ok'
-        ? 'Obtained'
-        : entry.gpsSt === 'skipped'
-          ? 'Not required'
-          : `Unavailable (${entry.gpsSt})`;
-    return [
-      `Student ID: ${entry.sid}`,
-      `Attendance Code: ${entry.cd || '(None)'}`,
-      `Issued At: ${formatTimestampJst(entry.ts)}`,
-      `Location (GPS): ${gpsText}`,
-      '',
-      '--- Attendance Fingerprint ---',
-      entry.token,
-    ].join('\n');
-  }
-
-  const gpsText =
-    entry.gpsSt === 'ok'
-      ? '取得済'
-      : entry.gpsSt === 'skipped'
-        ? '取得なし'
-        : `未取得 (${entry.gpsSt})`;
-  return [
-    `学籍番号: ${entry.sid}`,
-    `出席コード: ${entry.cd || '(未入力)'}`,
-    `発行日時: ${formatTimestampJst(entry.ts)}`,
-    `位置情報: ${gpsText}`,
-    '',
-    '--- 出席フィンガープリント ---',
-    entry.token,
-  ].join('\n');
+  return entry.token;
 }
 
 export function buildMailtoUrl(
