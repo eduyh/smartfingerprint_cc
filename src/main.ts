@@ -43,9 +43,7 @@ const form = getEl<HTMLFormElement>('issue-form');
 const studentIdInput = getEl<HTMLInputElement>('student-id');
 const classCodeInput = getEl<HTMLInputElement>('class-code');
 const classCodeBadge = getEl<HTMLSpanElement>('class-code-badge');
-const extCheckbox = getEl<HTMLInputElement>('ext-checkbox');
 const privacyItem1Body = getEl<HTMLSpanElement>('privacy-item1-body');
-const extRecNote = getEl<HTMLDivElement>('ext-recommended-note');
 const formError = getEl<HTMLParagraphElement>('form-error');
 const issueBtn = getEl<HTMLButtonElement>('issue-btn');
 const issueBtnLabel = getEl<HTMLSpanElement>('issue-btn-label');
@@ -62,10 +60,6 @@ const tokenOutput = getEl<HTMLTextAreaElement>('token-output');
 const mailtoBtn = getEl<HTMLAnchorElement>('mailto-btn');
 const copyTokenBtn = getEl<HTMLButtonElement>('copy-token-btn');
 const copyFeedback = getEl<HTMLParagraphElement>('copy-feedback');
-
-const extModal = getEl<HTMLDivElement>('ext-modal');
-const extCancelBtn = getEl<HTMLButtonElement>('ext-cancel-btn');
-const extConfirmBtn = getEl<HTMLButtonElement>('ext-confirm-btn');
 
 const preset = parseUrlParams(window.location.search);
 const activeMode: AttendanceMode = preset.mode ?? 'gps';
@@ -131,6 +125,10 @@ function applyLanguage(lang: Lang): void {
     }
   });
 
+  privacyItem1Body.textContent =
+    (activeMode === 'otp' ? m.privacyItem1BodyOtp : m.privacyItem1Body) +
+    (preset.ext ? m.privacyItem1ExtSentence : '');
+
   issueBtnLabel.textContent = isIssuing
     ? activeMode === 'otp'
       ? m.statusGenerating
@@ -155,9 +153,6 @@ function initPage(): void {
   }
   if (preset.code) {
     classCodeInput.value = preset.code;
-  }
-  if (preset.ext) {
-    extRecNote.classList.remove('hidden');
   }
 
   applyLanguage(currentLang);
@@ -189,14 +184,14 @@ function gpsWarningAdvice(st: GpsStatus): string {
   }
 }
 
-function createMetaItem(label: string, value: string, tone?: 'ok' | 'warn'): HTMLDivElement {
+function createMetaItem(label: string, value: string): HTMLDivElement {
   const div = document.createElement('div');
   div.className = 'meta-item';
   const k = document.createElement('span');
   k.className = 'meta-k';
   k.textContent = label;
   const v = document.createElement('span');
-  v.className = tone ? `meta-v ${tone}` : 'meta-v';
+  v.className = 'meta-v';
   v.textContent = value;
   div.append(k, v);
   return div;
@@ -217,19 +212,8 @@ function showResult(entry: IssuedResult): void {
     gpsWarning.classList.add('hidden');
   }
 
-  const gpsMetaValue =
-    entry.gpsSt === 'skipped'
-      ? m.metaGpsSkipped
-      : entry.gpsSt === 'ok' && entry.lat !== undefined && entry.lng !== undefined
-        ? m.gpsOkWithAcc(String(entry.acc ?? '?'))
-        : m.gpsMissingWithCode(entry.gpsSt);
-  const gpsMetaTone = entry.gpsSt === 'skipped' ? undefined : entry.gpsSt === 'ok' ? 'ok' : 'warn';
-
   resultMeta.replaceChildren(
-    createMetaItem(m.metaStudentId, entry.sid),
-    createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts)),
-    createMetaItem(m.metaGps, gpsMetaValue, gpsMetaTone),
-    createMetaItem(m.metaExt, entry.ext ? m.metaExtOn : m.metaExtOff)
+    createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts))
   );
 
   tokenOutput.value = entry.token;
@@ -321,7 +305,7 @@ async function runIssue(): Promise<void> {
   try {
     const ts = Math.floor(Date.now() / 1000);
     const ua = navigator.userAgent || '';
-    const includeExt = extCheckbox.checked;
+    const includeExt = preset.ext;
 
     const gpsPromise: Promise<GpsInfo> = needGps
       ? collectGps({
@@ -404,32 +388,6 @@ async function runIssue(): Promise<void> {
 
 langJaBtn.addEventListener('click', () => applyLanguage('ja'));
 langEnBtn.addEventListener('click', () => applyLanguage('en'));
-
-// 「追加の情報を含める」をオンにするたびに確認モーダルを表示
-extCheckbox.addEventListener('change', () => {
-  if (extCheckbox.checked) {
-    extCheckbox.checked = false;
-    extModal.classList.remove('hidden');
-    extConfirmBtn.focus();
-  }
-});
-
-extCancelBtn.addEventListener('click', () => {
-  extCheckbox.checked = false;
-  extModal.classList.add('hidden');
-});
-
-extConfirmBtn.addEventListener('click', () => {
-  extCheckbox.checked = true;
-  extModal.classList.add('hidden');
-});
-
-extModal.addEventListener('click', (e) => {
-  if (e.target === extModal) {
-    extCheckbox.checked = false;
-    extModal.classList.add('hidden');
-  }
-});
 
 studentIdInput.addEventListener('blur', () => {
   const sid = normalizeInput(studentIdInput.value);

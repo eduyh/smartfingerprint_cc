@@ -69,7 +69,7 @@ describe('utils', () => {
     });
   });
 
-  it('builds mailto URL preserving recipient @, including date/time in subject, and encoding body', () => {
+  it('builds mailto URL preserving recipient @, including date/time in subject, and putting only the token in body', () => {
     const ts = 1764462000;
     const formattedTs = formatTimestampJst(ts);
 
@@ -84,7 +84,7 @@ describe('utils', () => {
     });
     expect(url.startsWith('mailto:prof@example.ac.jp?subject=')).toBe(true);
     expect(url).toContain(encodeURIComponent(`講義出席 (${formattedTs})`));
-    expect(url).toContain(encodeURIComponent('SF1.abc.def'));
+    expect(url).toContain(`body=${encodeURIComponent('SF1.abc.def')}`);
 
     const urlJaDefault = buildMailtoUrl({
       to: 'prof@example.ac.jp',
@@ -104,11 +104,10 @@ describe('utils', () => {
       gpsSt: 'denied',
       token: 'SF1.abc.def',
     });
-    expect(body).toContain('未取得 (denied)');
-    expect(body).toContain('SF1.abc.def');
+    expect(body).toBe('SF1.abc.def');
   });
 
-  it('parses ?lang=en / ?lang=ja and builds English mail body and mailto URL', () => {
+  it('parses ?lang=en / ?lang=ja and builds English mailto URL with token-only body', () => {
     expect(parseUrlParams('?lang=en').lang).toBe('en');
     expect(parseUrlParams('?lang=JA').lang).toBe('ja');
 
@@ -128,6 +127,7 @@ describe('utils', () => {
       'en'
     );
     expect(urlEn).toContain(encodeURIComponent(`Attendance (26A1234 / ${formattedTs})`));
+    expect(urlEn).toContain(`body=${encodeURIComponent('SF1.abc.def')}`);
 
     const bodyEn = buildMailBody(
       {
@@ -139,9 +139,7 @@ describe('utils', () => {
       },
       'en'
     );
-    expect(bodyEn).toContain('Student ID: 26A1234');
-    expect(bodyEn).toContain('Location (GPS): Unavailable (timeout)');
-    expect(bodyEn).toContain('--- Attendance Fingerprint ---');
+    expect(bodyEn).toBe('SF1.abc.def');
   });
 
   it('parses ?mode=both / ?mode=otp and handles skipped GPS status', () => {
@@ -152,11 +150,11 @@ describe('utils', () => {
     expect(gpsStatusLabel('skipped', 'ja')).toBe('取得なし（動的コードモード）');
     expect(gpsStatusLabel('skipped', 'en')).toBe('Not required (OTP mode)');
 
-    const bodyJa = buildMailBody({ sid: '26A1234', cd: 'K7M4P2', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'ja');
-    expect(bodyJa).toContain('位置情報: 取得なし');
+    const bodyJa = buildMailBody({ sid: '26A1234', cd: '1234', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'ja');
+    expect(bodyJa).toBe('SF1.x.y');
 
-    const bodyEn = buildMailBody({ sid: '26A1234', cd: 'K7M4P2', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'en');
-    expect(bodyEn).toContain('Location (GPS): Not required');
+    const bodyEn = buildMailBody({ sid: '26A1234', cd: '1234', ts: 1764462000, gpsSt: 'skipped', token: 'SF1.x.y' }, 'en');
+    expect(bodyEn).toBe('SF1.x.y');
   });
 });
 
