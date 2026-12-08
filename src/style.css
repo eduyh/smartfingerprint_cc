@@ -276,10 +276,16 @@ body {
 
 .meta-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
   font-size: 0.82rem;
+}
+
+@media (max-width: 360px) {
+  .meta-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .meta-item {
@@ -467,4 +473,17 @@ body {
 
 .link-btn:hover {
   color: var(--text);
+}
+
+.reg-help-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.reg-loop-hint {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
 }

@@ -3,6 +3,7 @@ import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/c
 import { collectGps } from '../src/collectors';
 import { base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
+import { loadStudentId, saveStudentId } from '../src/storage';
 import {
   attachRefTagToUrl,
   buildMailBody,
@@ -256,5 +257,52 @@ describe('collectGps hang protection', () => {
     });
     expect(phases).toEqual(['high', 'low']);
     expect(res.st).toBe('timeout');
+  });
+});
+
+describe('storage persistence resilience', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('handles blocked document.cookie and localStorage without throwing', () => {
+    const blockedDoc = {};
+    Object.defineProperty(blockedDoc, 'cookie', {
+      get() {
+        throw new Error('SecurityError');
+      },
+      set() {
+        throw new Error('SecurityError');
+      },
+    });
+    vi.stubGlobal('document', blockedDoc);
+
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      location: { protocol: 'https:' },
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+    });
+
+    // Cookie がブロックされても localStorage に書ければ true
+    expect(saveStudentId('26A1234')).toBe(true);
+    expect(loadStudentId()).toBe('26A1234');
+
+    // localStorage もブロックされている場合は例外を投げず false を返す
+    vi.stubGlobal('window', {
+      location: { protocol: 'https:' },
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+      },
+    });
+    expect(saveStudentId('26A9999')).toBe(false);
+    expect(loadStudentId()).toBe('');
   });
 });

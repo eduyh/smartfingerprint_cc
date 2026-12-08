@@ -50,6 +50,8 @@ const registerCard = getEl<HTMLElement>('register-card');
 const registerForm = getEl<HTMLFormElement>('register-form');
 const regStudentIdInput = getEl<HTMLInputElement>('reg-student-id');
 const regError = getEl<HTMLParagraphElement>('reg-error');
+const regStorageWarn = getEl<HTMLDivElement>('reg-storage-warn');
+const regFallbackIssueBtn = getEl<HTMLButtonElement>('reg-fallback-issue-btn');
 const registeredCard = getEl<HTMLElement>('registered-card');
 const registeredSidDisplay = getEl<HTMLDivElement>('registered-sid-display');
 const editRegSidBtn = getEl<HTMLButtonElement>('edit-reg-sid-btn');
@@ -207,9 +209,10 @@ function openRegisterView(prefillSid: string): void {
   currentEntry = null;
   regError.textContent = '';
   regError.classList.add('hidden');
+  regStorageWarn.textContent = '';
+  regStorageWarn.classList.add('hidden');
   regStudentIdInput.value = prefillSid;
   showView('register');
-  regStudentIdInput.focus();
 }
 
 function initPage(): void {
@@ -239,7 +242,6 @@ function initPage(): void {
     uiView = 'register';
     applyLanguage(currentLang);
     showView('register');
-    regStudentIdInput.focus();
     return;
   }
 
@@ -307,6 +309,7 @@ function showResult(entry: IssuedResult): void {
   }
 
   resultMeta.replaceChildren(
+    createMetaItem(m.studentIdLabel, entry.sid),
     createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts))
   );
 
@@ -513,8 +516,11 @@ langEnBtn.addEventListener('click', () => applyLanguage('en'));
 
 registerForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  regStudentIdInput.blur();
   regError.textContent = '';
   regError.classList.add('hidden');
+  regStorageWarn.textContent = '';
+  regStorageWarn.classList.add('hidden');
   const sid = normalizeInput(regStudentIdInput.value);
   regStudentIdInput.value = sid;
   if (!sid) {
@@ -523,8 +529,13 @@ registerForm.addEventListener('submit', (e) => {
     regStudentIdInput.focus();
     return;
   }
-  saveStudentId(sid);
+  const saved = saveStudentId(sid);
   studentIdInput.value = sid;
+  if (!saved) {
+    regStorageWarn.textContent = msg().regStorageWarn;
+    regStorageWarn.classList.remove('hidden');
+    return;
+  }
   const uid = getOrCreateDeviceUuid();
   if (SIGN_SECRET && !isInAppBrowser(navigator.userAgent)) {
     try {
@@ -536,6 +547,23 @@ registerForm.addEventListener('submit', (e) => {
   }
   registeredSidDisplay.textContent = sid;
   showView('registered');
+});
+
+regFallbackIssueBtn.addEventListener('click', () => {
+  regStudentIdInput.blur();
+  regError.textContent = '';
+  regError.classList.add('hidden');
+  const sid = normalizeInput(regStudentIdInput.value);
+  regStudentIdInput.value = sid;
+  if (!sid) {
+    regError.textContent = msg().errNoStudentId;
+    regError.classList.remove('hidden');
+    regStudentIdInput.focus();
+    return;
+  }
+  studentIdInput.value = sid;
+  classCodeInput.value = preset.code;
+  void runIssue({ auto: false });
 });
 
 editRegSidBtn.addEventListener('click', () => {

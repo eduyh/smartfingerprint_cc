@@ -56,16 +56,26 @@
               type="text"
               autocomplete="username"
               autocapitalize="characters"
+              enterkeyhint="done"
               placeholder="例: 26A1234"
               data-i18n-placeholder="studentIdPlaceholder"
               required
             />
           </div>
           <p id="reg-error" class="error-text hidden" role="alert"></p>
+          <div id="reg-storage-warn" class="banner banner-warn hidden" role="alert" data-i18n="regStorageWarn"></div>
           <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-lg" data-i18n="regSubmitBtn">
             学籍番号を登録する
           </button>
         </form>
+        <div class="reg-help-box">
+          <p class="reg-loop-hint" data-i18n="regLoopHint">
+            ※ 何度QRを読んでもこの画面に戻る場合は、コントロールセンターの「コードスキャナー」やプライベートモードを閉じ、標準の「カメラ」アプリ（通常ブラウザ）で読み取ってください。
+          </p>
+          <button id="reg-fallback-issue-btn" type="button" class="btn btn-outline btn-sm" data-i18n="regFallbackIssueBtn">
+            保存できない・繰り返す場合はこのまま発行する
+          </button>
+        </div>
       </section>
 
       <section id="registered-card" class="card registered-card hidden" aria-live="polite">
