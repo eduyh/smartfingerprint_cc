@@ -4,27 +4,35 @@ const LS_UID_KEY = 'sfp_uid';
 const LS_SEQ_KEY = 'sfp_seq';
 
 function readCookie(name: string): string {
-  if (typeof document === 'undefined') return '';
-  const pairs = document.cookie ? document.cookie.split('; ') : [];
-  for (const pair of pairs) {
-    const idx = pair.indexOf('=');
-    if (idx === -1) continue;
-    const key = pair.slice(0, idx);
-    if (key === name) {
-      try {
-        return decodeURIComponent(pair.slice(idx + 1));
-      } catch {
-        return '';
+  try {
+    if (typeof document === 'undefined') return '';
+    const pairs = document.cookie ? document.cookie.split('; ') : [];
+    for (const pair of pairs) {
+      const idx = pair.indexOf('=');
+      if (idx === -1) continue;
+      const key = pair.slice(0, idx);
+      if (key === name) {
+        try {
+          return decodeURIComponent(pair.slice(idx + 1));
+        } catch {
+          return '';
+        }
       }
     }
+  } catch {
+    return '';
   }
   return '';
 }
 
 function writeCookie(name: string, value: string, maxAgeSec: number): void {
-  if (typeof document === 'undefined') return;
-  const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeSec}; path=/; SameSite=Lax${secure}`;
+  try {
+    if (typeof document === 'undefined') return;
+    const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeSec}; path=/; SameSite=Lax${secure}`;
+  } catch {
+    // Cookie がブロックされた環境では例外にしない
+  }
 }
 
 function safeLsGet(key: string): string | null {
@@ -49,10 +57,11 @@ export function loadStudentId(): string {
   return safeLsGet(LS_SID_KEY) ?? '';
 }
 
-export function saveStudentId(sid: string): void {
+export function saveStudentId(sid: string): boolean {
   // 1年間保持（iOS Safari ITP の7日制限対策として localStorage にもミラー保存）
   writeCookie(COOKIE_SID_KEY, sid, 60 * 60 * 24 * 365);
   safeLsSet(LS_SID_KEY, sid);
+  return loadStudentId() === sid;
 }
 
 function generateUuidV4(): string {

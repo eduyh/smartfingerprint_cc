@@ -90,6 +90,9 @@ export interface StudentMessages {
   regTitle: string;
   regDesc: string;
   regSubmitBtn: string;
+  regStorageWarn: string;
+  regLoopHint: string;
+  regFallbackIssueBtn: string;
   regDoneTitle: string;
   regDoneSidLabel: string;
   regDoneDesc: string;
@@ -174,9 +177,15 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     regTitle: '初回登録：学籍番号を入力してください',
     regDesc: '学籍番号をブラウザに保存したあと、もう一度QRコードを撮影すると自動で出席コードが発行されます。',
     regSubmitBtn: '学籍番号を登録する',
+    regStorageWarn:
+      'このブラウザ設定では学籍番号を保存できません。標準の「カメラ」アプリ＋通常のSafari/Chrome（プライベートモードOFF）で開き直すか、下のボタンからこのまま発行してください。',
+    regLoopHint:
+      '※ 何度QRを読んでもこの画面に戻る場合は、コントロールセンターの「コードスキャナー」やプライベートモードを閉じ、標準の「カメラ」アプリ（通常ブラウザ）で読み取ってください。',
+    regFallbackIssueBtn: '保存できない・繰り返す場合はこのまま発行する',
     regDoneTitle: '入力完了：再び QR コードを撮影してください',
     regDoneSidLabel: '登録した学籍番号',
-    regDoneDesc: '番号に間違いがなければ、もう一度スクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。',
+    regDoneDesc:
+      '番号に間違いがなければ、もう一度標準の「カメラ」アプリでスクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。',
     editSidBtn: '学籍番号を修正する',
     autoIssuingTitle: '自動発行しています...',
   },
@@ -258,9 +267,15 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     regTitle: 'First-Time Setup: Enter Your Student ID',
     regDesc: 'Save your Student ID in this browser first, then scan the classroom QR code again to issue automatically.',
     regSubmitBtn: 'Register Student ID',
+    regStorageWarn:
+      'This browser cannot save your Student ID (cookies/storage blocked). Please reopen using your standard Camera app + normal Safari/Chrome (Private mode OFF), or issue directly using the button below.',
+    regLoopHint:
+      'Note: If this screen keeps reappearing after scanning, avoid Control Center Code Scanner or Private mode and scan with your standard Camera app in a normal browser.',
+    regFallbackIssueBtn: 'Cannot save / keeps looping? Issue now without saving',
     regDoneTitle: 'Registered: Please scan the QR code again',
     regDoneSidLabel: 'Registered Student ID',
-    regDoneDesc: 'If this Student ID is correct, scan the QR code on screen once more. Next time, scanning alone will issue automatically.',
+    regDoneDesc:
+      'If this Student ID is correct, scan the QR code on screen once more with your standard Camera app. Next time, scanning alone will issue automatically.',
     editSidBtn: 'Edit Student ID',
     autoIssuingTitle: 'Generating fingerprint...',
   },
