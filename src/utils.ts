@@ -2,7 +2,7 @@ import { base64UrlEncode, hmacSha256, utf8ToBytes } from './crypto';
 import type { Lang } from './i18n';
 import type { AttendanceMode, GpsStatus, UrlPresetParams } from './types';
 
-export const QR_MAX_AGE_SEC = 90;
+export const QR_MAX_AGE_SEC = 60;
 
 export type QrAccessStatus = 'ok' | 'missing_qr' | 'invalid_sig' | 'expired';
 
@@ -48,9 +48,14 @@ export function parseUrlParams(search: string): UrlPresetParams {
     }
   }
   if (rawQs) {
-    result.qs = rawQs;
+    if (rawQs.length === 19 && /^[a-f0-9]{8}$/i.test(rawQs.slice(11))) {
+      result.qs = rawQs.slice(0, 11);
+      result.k = rawQs.slice(11).toLowerCase();
+    } else {
+      result.qs = rawQs;
+    }
   }
-  if (/^[a-f0-9]{8}$/.test(rawK)) {
+  if (!result.k && /^[a-f0-9]{8}$/.test(rawK)) {
     result.k = rawK;
   }
   return result;
@@ -67,7 +72,14 @@ export function makeRefTag(secret: string, uid: string): string {
 
 export function attachRefTagToUrl(currentHref: string, tag: string): string {
   const url = new URL(currentHref);
-  url.searchParams.set('k', tag);
+  const safeTag = tag.toLowerCase();
+  const existingQs = url.searchParams.get('qs') ?? '';
+  if (existingQs.length >= 11) {
+    url.searchParams.set('qs', existingQs.slice(0, 11) + safeTag);
+    url.searchParams.delete('k');
+  } else {
+    url.searchParams.set('k', safeTag);
+  }
   return url.toString();
 }
 

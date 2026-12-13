@@ -64,6 +64,15 @@ export function saveStudentId(sid: string): boolean {
   return loadStudentId() === sid;
 }
 
+export function clearStudentId(): void {
+  writeCookie(COOKIE_SID_KEY, '', 0);
+  try {
+    window.localStorage.removeItem(LS_SID_KEY);
+  } catch {
+    // プライベートモード等でストレージ削除が制限された場合は無視する
+  }
+}
+
 function generateUuidV4(): string {
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();

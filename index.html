@@ -40,10 +40,18 @@
       </section>
 
       <section id="register-card" class="card hidden">
-        <h2 data-i18n="regTitle">初回登録：学籍番号を入力してください</h2>
+        <h2 data-i18n="regTitle">学籍番号を入力してください</h2>
         <p class="hint" data-i18n="regDesc">
-          学籍番号を一度ブラウザに保存したあと、もう一度QRコードを撮影すると自動で出席コードが発行されます。
+          学籍番号を入力して OK を押すと出席コードが発行されます。次回からはQRを読み取るだけで自動発行されます。
         </p>
+        <div id="reg-countdown-wrap" class="reg-countdown hidden" aria-live="off">
+          <div class="reg-countdown-header">
+            <span id="reg-countdown-text" class="reg-countdown-text">残り 60 秒以内に OK を押してください</span>
+          </div>
+          <div class="reg-countdown-track">
+            <div id="reg-countdown-bar" class="reg-countdown-bar"></div>
+          </div>
+        </div>
         <form id="register-form" novalidate>
           <div class="field">
             <label for="reg-student-id">
@@ -63,31 +71,10 @@
             />
           </div>
           <p id="reg-error" class="error-text hidden" role="alert"></p>
-          <div id="reg-storage-warn" class="banner banner-warn hidden" role="alert" data-i18n="regStorageWarn"></div>
           <button id="reg-submit-btn" type="submit" class="btn btn-primary btn-lg" data-i18n="regSubmitBtn">
-            学籍番号を登録する
+            OK（出席コードを発行する）
           </button>
         </form>
-        <div class="reg-help-box">
-          <p class="reg-loop-hint" data-i18n="regLoopHint">
-            ※ 何度QRを読んでもこの画面に戻る場合は、コントロールセンターの「コードスキャナー」やプライベートモードを閉じ、標準の「カメラ」アプリ（通常ブラウザ）で読み取ってください。
-          </p>
-          <button id="reg-fallback-issue-btn" type="button" class="btn btn-outline btn-sm" data-i18n="regFallbackIssueBtn">
-            保存できない・繰り返す場合はこのまま発行する
-          </button>
-        </div>
-      </section>
-
-      <section id="registered-card" class="card registered-card hidden" aria-live="polite">
-        <h2 class="registered-title" data-i18n="regDoneTitle">入力完了：再び QR コードを撮影してください</h2>
-        <p class="registered-label" data-i18n="regDoneSidLabel">登録した学籍番号</p>
-        <div id="registered-sid-display" class="registered-sid-display"></div>
-        <p class="registered-desc" data-i18n="regDoneDesc">
-          番号に間違いがなければ、もう一度スクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。
-        </p>
-        <button id="edit-reg-sid-btn" type="button" class="btn btn-outline" data-i18n="editSidBtn">
-          学籍番号を修正する
-        </button>
       </section>
 
       <section id="auto-status-card" class="card hidden" aria-live="polite">
@@ -171,13 +158,18 @@
         </div>
 
         <div id="result-meta" class="meta-grid"></div>
+        <div class="result-edit-row">
+          <button id="edit-result-sid-btn" type="button" class="btn btn-outline btn-sm" data-i18n="editSidBtn">
+            学籍番号が違う場合は修正する
+          </button>
+        </div>
 
         <div class="token-box">
           <label for="token-output" class="token-label" data-i18n="tokenLabel">発行されたフィンガープリント</label>
           <textarea
             id="token-output"
             readonly
-            rows="4"
+            rows="2"
             aria-label="発行されたフィンガープリント"
             data-i18n-aria="tokenAriaLabel"
           ></textarea>
@@ -191,16 +183,11 @@
             クリップボードにコピー
           </button>
           <p id="submit-instruction" class="submit-instruction" data-i18n="submitInstruction">
-            教員の指示に従ってSF1〜の文字列を所定の箇所に貼り付けてください
+            教員の指示に従ってSF2.〜.SF2の文字列を所定の箇所に貼り付けてください
             （スクリーンショットではなく文字列を保存して提出してください）
           </p>
         </div>
         <p id="copy-feedback" class="copy-feedback" aria-live="polite"></p>
-        <div class="result-edit-row">
-          <button id="edit-result-sid-btn" type="button" class="link-btn" data-i18n="editSidBtn">
-            学籍番号を修正する
-          </button>
-        </div>
       </section>
 
       <footer class="privacy-footer">

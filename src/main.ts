@@ -1,5 +1,5 @@
 import './style.css';
-import { encodeFingerprint } from './codec';
+import { encodeFingerprintV2, toCompactUid } from './codec';
 import {
   collectClockSkewSec,
   collectDeviceModel,
@@ -11,6 +11,7 @@ import {
 } from './collectors';
 import { detectInitialLang, saveLang, STUDENT_MESSAGES, type Lang } from './i18n';
 import {
+  clearStudentId,
   getOrCreateDeviceUuid,
   incrementIssueSeq,
   loadStudentId,
@@ -26,6 +27,7 @@ import {
   makeRefTag,
   normalizeInput,
   parseUrlParams,
+  QR_MAX_AGE_SEC,
 } from './utils';
 
 const SIGN_SECRET = import.meta.env.VITE_SIGN_SECRET ?? '';
@@ -48,13 +50,11 @@ const qrGateBody = getEl<HTMLParagraphElement>('qr-gate-body');
 const qrGateHint = getEl<HTMLParagraphElement>('qr-gate-hint');
 const registerCard = getEl<HTMLElement>('register-card');
 const registerForm = getEl<HTMLFormElement>('register-form');
+const regCountdownWrap = getEl<HTMLDivElement>('reg-countdown-wrap');
+const regCountdownText = getEl<HTMLSpanElement>('reg-countdown-text');
+const regCountdownBar = getEl<HTMLDivElement>('reg-countdown-bar');
 const regStudentIdInput = getEl<HTMLInputElement>('reg-student-id');
 const regError = getEl<HTMLParagraphElement>('reg-error');
-const regStorageWarn = getEl<HTMLDivElement>('reg-storage-warn');
-const regFallbackIssueBtn = getEl<HTMLButtonElement>('reg-fallback-issue-btn');
-const registeredCard = getEl<HTMLElement>('registered-card');
-const registeredSidDisplay = getEl<HTMLDivElement>('registered-sid-display');
-const editRegSidBtn = getEl<HTMLButtonElement>('edit-reg-sid-btn');
 const autoStatusCard = getEl<HTMLElement>('auto-status-card');
 const autoStatusText = getEl<HTMLParagraphElement>('auto-status-text');
 const autoSkipGpsBtn = getEl<HTMLButtonElement>('auto-skip-gps-btn');
@@ -82,7 +82,7 @@ const copyTokenBtn = getEl<HTMLButtonElement>('copy-token-btn');
 const copyFeedback = getEl<HTMLParagraphElement>('copy-feedback');
 const editResultSidBtn = getEl<HTMLButtonElement>('edit-result-sid-btn');
 
-type UiView = 'gate' | 'register' | 'registered' | 'auto' | 'manual' | 'result';
+type UiView = 'gate' | 'register' | 'auto' | 'manual' | 'result';
 
 const preset = parseUrlParams(window.location.search);
 const activeMode: AttendanceMode = preset.mode ?? 'gps';
@@ -91,6 +91,8 @@ let currentEntry: IssuedResult | null = null;
 let uiView: UiView = 'manual';
 let isIssuing = false;
 let gpsAbortController: AbortController | null = null;
+let regCountdownTimer: number | null = null;
+let qrGateResetMode = false;
 
 function applyModeConfig(): void {
   if (activeMode === 'both' || activeMode === 'otp') {
@@ -108,26 +110,89 @@ function applyModeConfig(): void {
   }
 }
 
+function stopRegCountdown(): void {
+  if (regCountdownTimer !== null) {
+    window.clearInterval(regCountdownTimer);
+    regCountdownTimer = null;
+  }
+}
+
+function updateRegCountdownTick(): void {
+  if (uiView !== 'register') {
+    stopRegCountdown();
+    return;
+  }
+  if (preset.qt === undefined) {
+    regCountdownWrap.classList.add('hidden');
+    return;
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (evaluateQrAccess(preset, SIGN_SECRET, nowSec) !== 'ok') {
+    stopRegCountdown();
+    refreshQrGate(nowSec);
+    return;
+  }
+  const elapsed = Math.max(0, nowSec - preset.qt);
+  const remaining = Math.max(0, QR_MAX_AGE_SEC - elapsed);
+  if (remaining <= 0) {
+    stopRegCountdown();
+    refreshQrGate(nowSec);
+    return;
+  }
+  regCountdownWrap.classList.remove('hidden');
+  regCountdownText.textContent = msg().regCountdownRemaining(remaining);
+  const pct = Math.max(0, Math.min(100, (remaining / QR_MAX_AGE_SEC) * 100));
+  regCountdownBar.style.width = `${pct}%`;
+  regCountdownWrap.classList.toggle('is-urgent', remaining <= 15);
+}
+
+function startRegCountdown(): void {
+  stopRegCountdown();
+  if (preset.qt === undefined) {
+    regCountdownWrap.classList.add('hidden');
+    return;
+  }
+  updateRegCountdownTick();
+  if (uiView === 'register') {
+    regCountdownTimer = window.setInterval(updateRegCountdownTick, 250);
+  }
+}
+
 function showView(view: UiView): void {
   uiView = view;
+  if (view !== 'register') {
+    stopRegCountdown();
+  }
   qrGateCard.classList.toggle('hidden', view !== 'gate');
   registerCard.classList.toggle('hidden', view !== 'register');
-  registeredCard.classList.toggle('hidden', view !== 'registered');
   autoStatusCard.classList.toggle('hidden', view !== 'auto');
   issueCard.classList.toggle('hidden', view !== 'manual');
   resultSection.classList.toggle('hidden', view !== 'result');
+  if (view === 'register') {
+    startRegCountdown();
+  }
 }
 
 function refreshQrGate(nowSec: number = Math.floor(Date.now() / 1000)): boolean {
   const m = msg();
   const status = evaluateQrAccess(preset, SIGN_SECRET, nowSec);
   if (status === 'ok') {
+    qrGateResetMode = false;
     qrGateCard.classList.remove('is-error');
     return true;
   }
 
   inappWarning.classList.add('hidden');
   showView('gate');
+
+  if (qrGateResetMode) {
+    qrGateCard.classList.remove('is-error');
+    qrGateTitle.textContent = m.qrGateResetTitle;
+    qrGateBody.textContent = m.qrGateResetBody;
+    qrGateHint.textContent = m.qrGateResetHint;
+    return false;
+  }
+
   qrGateCard.classList.toggle('is-error', status !== 'missing_qr');
 
   if (status === 'expired') {
@@ -202,6 +267,8 @@ function applyLanguage(lang: Lang): void {
   }
   if (uiView === 'gate') {
     refreshQrGate();
+  } else if (uiView === 'register') {
+    updateRegCountdownTick();
   }
 }
 
@@ -209,8 +276,6 @@ function openRegisterView(prefillSid: string): void {
   currentEntry = null;
   regError.textContent = '';
   regError.classList.add('hidden');
-  regStorageWarn.textContent = '';
-  regStorageWarn.classList.add('hidden');
   regStudentIdInput.value = prefillSid;
   showView('register');
 }
@@ -232,6 +297,16 @@ function initPage(): void {
     applyLanguage(currentLang);
     refreshQrGate();
     return;
+  }
+
+  if (SIGN_SECRET) {
+    try {
+      const compactUid = toCompactUid(getOrCreateDeviceUuid());
+      const myRefTag = makeRefTag(SIGN_SECRET, compactUid);
+      window.history.replaceState(null, '', attachRefTagToUrl(window.location.href, myRefTag));
+    } catch {
+      // ignore history API errors
+    }
   }
 
   if (isInAppBrowser(navigator.userAgent)) {
@@ -280,9 +355,9 @@ function gpsWarningAdvice(st: GpsStatus): string {
   }
 }
 
-function createMetaItem(label: string, value: string): HTMLDivElement {
+function createMetaItem(label: string, value: string, extraClass?: string): HTMLDivElement {
   const div = document.createElement('div');
-  div.className = 'meta-item';
+  div.className = extraClass ? `meta-item ${extraClass}` : 'meta-item';
   const k = document.createElement('span');
   k.className = 'meta-k';
   k.textContent = label;
@@ -309,7 +384,7 @@ function showResult(entry: IssuedResult): void {
   }
 
   resultMeta.replaceChildren(
-    createMetaItem(m.studentIdLabel, entry.sid),
+    createMetaItem(m.studentIdLabel, entry.sid, 'is-sid'),
     createMetaItem(m.metaIssuedAt, formatTimestampJst(entry.ts))
   );
 
@@ -442,13 +517,13 @@ async function runIssue(opts?: { auto?: boolean }): Promise<void> {
     statusText.textContent = msg().statusGenerating;
     autoStatusText.textContent = msg().statusGenerating;
 
-    const uid = getOrCreateDeviceUuid();
+    const uid = toCompactUid(getOrCreateDeviceUuid());
     const myRefTag = makeRefTag(SIGN_SECRET, uid);
     const seq = incrementIssueSeq();
     const flags = collectReferenceFlags({ ua, gps, lowQuota });
 
     const payload: FingerprintPayload = {
-      v: 1,
+      v: 2,
       sid,
       cd,
       md: activeMode,
@@ -471,7 +546,7 @@ async function runIssue(opts?: { auto?: boolean }): Promise<void> {
       payload.bfp = extFp.bfp;
     }
 
-    const token = await encodeFingerprint(payload, SIGN_SECRET);
+    const token = encodeFingerprintV2(payload, SIGN_SECRET);
     try {
       const nextUrl = attachRefTagToUrl(window.location.href, myRefTag);
       window.history.replaceState(null, '', nextUrl);
@@ -519,8 +594,6 @@ registerForm.addEventListener('submit', (e) => {
   regStudentIdInput.blur();
   regError.textContent = '';
   regError.classList.add('hidden');
-  regStorageWarn.textContent = '';
-  regStorageWarn.classList.add('hidden');
   const sid = normalizeInput(regStudentIdInput.value);
   regStudentIdInput.value = sid;
   if (!sid) {
@@ -529,49 +602,24 @@ registerForm.addEventListener('submit', (e) => {
     regStudentIdInput.focus();
     return;
   }
-  const saved = saveStudentId(sid);
-  studentIdInput.value = sid;
-  if (!saved) {
-    regStorageWarn.textContent = msg().regStorageWarn;
-    regStorageWarn.classList.remove('hidden');
-    return;
-  }
-  const uid = getOrCreateDeviceUuid();
-  if (SIGN_SECRET && !isInAppBrowser(navigator.userAgent)) {
-    try {
-      const tag = makeRefTag(SIGN_SECRET, uid);
-      window.history.replaceState(null, '', attachRefTagToUrl(window.location.href, tag));
-    } catch {
-      // ignore history API errors
-    }
-  }
-  registeredSidDisplay.textContent = sid;
-  showView('registered');
-});
-
-regFallbackIssueBtn.addEventListener('click', () => {
-  regStudentIdInput.blur();
-  regError.textContent = '';
-  regError.classList.add('hidden');
-  const sid = normalizeInput(regStudentIdInput.value);
-  regStudentIdInput.value = sid;
-  if (!sid) {
-    regError.textContent = msg().errNoStudentId;
-    regError.classList.remove('hidden');
-    regStudentIdInput.focus();
-    return;
-  }
+  saveStudentId(sid);
   studentIdInput.value = sid;
   classCodeInput.value = preset.code;
+  stopRegCountdown();
   void runIssue({ auto: false });
 });
 
-editRegSidBtn.addEventListener('click', () => {
-  openRegisterView(loadStudentId() || normalizeInput(registeredSidDisplay.textContent ?? ''));
-});
-
 editResultSidBtn.addEventListener('click', () => {
-  openRegisterView(loadStudentId() || currentEntry?.sid || '');
+  if (evaluateQrAccess(preset, SIGN_SECRET) === 'ok') {
+    qrGateResetMode = false;
+    openRegisterView(loadStudentId() || currentEntry?.sid || '');
+    return;
+  }
+  clearStudentId();
+  studentIdInput.value = '';
+  currentEntry = null;
+  qrGateResetMode = true;
+  refreshQrGate();
 });
 
 studentIdInput.addEventListener('blur', () => {

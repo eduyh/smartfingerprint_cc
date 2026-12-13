@@ -15,10 +15,11 @@ export interface GpsInfo {
 export type ReferenceFlag = 'inapp' | 'wd' | 'lowq' | 'acc0';
 
 export interface FingerprintPayload {
-  v: 1;
+  v: 1 | 2;
   sid: string;
   cd: string;
   sb?: string;
+  sbHash?: string;
   md?: AttendanceMode;
   qt?: number;
   rf?: string;

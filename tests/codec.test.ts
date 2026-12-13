@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { encodeFingerprint, FLAG_DEFLATE_RAW, FLAG_UNCOMPRESSED } from '../src/codec';
+import {
+  computeSubjectHash,
+  encodeFingerprint,
+  encodeFingerprintV2,
+  FLAG_DEFLATE_RAW,
+  FLAG_UNCOMPRESSED,
+  toCompactUid,
+} from '../src/codec';
 import { collectGps } from '../src/collectors';
-import { base64UrlDecode, sha256Hex } from '../src/crypto';
+import { base62Decode, base62Encode, base64UrlDecode, sha256Hex } from '../src/crypto';
 import type { FingerprintPayload } from '../src/types';
-import { loadStudentId, saveStudentId } from '../src/storage';
+import { clearStudentId, loadStudentId, saveStudentId } from '../src/storage';
 import {
   attachRefTagToUrl,
   buildMailBody,
@@ -66,6 +73,62 @@ describe('crypto & codec', () => {
       ua: 'test-ua',
     };
     await expect(encodeFingerprint(payload, '')).rejects.toThrow();
+  });
+
+  it('round-trips Base62 including leading zero bytes and encodes compact SF2.<body...>.SF2 tokens', () => {
+    expect(base62Encode(new Uint8Array(0))).toBe('');
+    expect(base62Decode('')).toEqual(new Uint8Array(0));
+
+    const zeroPrefixed = new Uint8Array([0, 0, 0x21, 0xff, 0x00, 0x10]);
+    const encZero = base62Encode(zeroPrefixed);
+    expect(encZero.startsWith('00')).toBe(true);
+    expect(base62Decode(encZero)).toEqual(zeroPrefixed);
+
+    expect(toCompactUid('11111111-2222-4333-8444-555555555555')).toBe('1111111122');
+    expect(toCompactUid('custom-uid-123')).toMatch(/^[0-9a-f]{10}$/);
+    expect(computeSubjectHash('IT基礎1-10')).toBe(computeSubjectHash('　ｉｔ基礎１－１０ '));
+
+    const otpNumeric = encodeFingerprintV2(
+      {
+        v: 2,
+        sid: '26061309',
+        cd: '0292',
+        sb: 'IT基礎1-10',
+        md: 'otp',
+        qt: 1764461985,
+        uid: '11111111-2222-4333-8444-555555555555',
+        seq: 3,
+        ts: 1764462000,
+        g: { st: 'skipped' },
+        ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+      },
+      'test-secret-123'
+    );
+    expect(otpNumeric).toMatch(/^SF2\.[0-9A-Za-z]+\.SF2$/);
+    expect(otpNumeric.length).toBeLessThanOrEqual(48);
+
+    const alphaAndGps = encodeFingerprintV2(
+      {
+        v: 2,
+        sid: '24w215',
+        cd: '',
+        sb: '情報リテラシー',
+        md: 'both',
+        qt: 1764461970,
+        rf: 'deadbeef',
+        uid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        seq: 1,
+        ts: 1764462000,
+        sk: 42,
+        g: { st: 'ok', lat: 35.68124, lng: 139.76712, acc: 12, ms: 340 },
+        ua: 'Mozilla/5.0 (Linux; Android 15) Chrome/130.0.0.0 Mobile Safari/537.36',
+        bfp: '12ab34cd',
+        fl: ['inapp', 'lowq'],
+      },
+      'test-secret-123'
+    );
+    expect(alphaAndGps).toMatch(/^SF2\.[0-9A-Za-z]+\.SF2$/);
+    expect(alphaAndGps.length).toBeGreaterThan(otpNumeric.length);
   });
 });
 
@@ -172,7 +235,7 @@ describe('utils', () => {
     expect(bodyEn).toBe('SF1.x.y');
   });
 
-  it('enforces QR-only gate, HMAC signature verification, 90-second expiry, and stealth k ref tag', () => {
+  it('enforces QR-only gate, HMAC signature verification, 60-second expiry, and stealth qs-embedded ref tag', () => {
     const secret = 'test-qr-secret-xyz';
     const qt = 1764462000;
     const qs = signQrParams({
@@ -184,7 +247,7 @@ describe('utils', () => {
       qt,
     });
 
-    expect(QR_MAX_AGE_SEC).toBe(90);
+    expect(QR_MAX_AGE_SEC).toBe(60);
     // パラメータなし（または lang のみ）-> missing_qr
     expect(evaluateQrAccess(parseUrlParams(''), secret, qt)).toBe('missing_qr');
     expect(evaluateQrAccess(parseUrlParams('?lang=ja'), secret, qt)).toBe('missing_qr');
@@ -194,18 +257,32 @@ describe('utils', () => {
     expect(parsedValid.qt).toBe(qt);
     expect(parsedValid.qs).toBe(qs);
 
-    // 90秒以内（89秒）-> ok
+    // 60秒以内（59秒）-> ok
     expect(evaluateQrAccess(parsedValid, secret, qt + QR_MAX_AGE_SEC - 1)).toBe('ok');
-    // 90秒超過（91秒）-> expired
+    // 60秒超過（61秒）-> expired
     expect(evaluateQrAccess(parsedValid, secret, qt + QR_MAX_AGE_SEC + 1)).toBe('expired');
 
-    // 発行後に付与される枝タグ &k= は 8桁16進で、付与後も qs 署名は有効のまま維持される
-    const tag = makeRefTag(secret, '11111111-1111-4111-8111-111111111111');
+    // ステルス枝タグは qs 末尾へ一体化（11 + 8 = 19文字）され、再付与しても冪等、qs 署名も有効のまま維持される
+    const tag = makeRefTag(secret, '1111111122');
     expect(tag).toMatch(/^[a-f0-9]{8}$/);
     const urlWithTag = attachRefTagToUrl(validUrl, tag);
-    const parsedWithTag = parseUrlParams(new URL(urlWithTag).search);
+    const uTagged = new URL(urlWithTag);
+    expect(uTagged.searchParams.get('k')).toBeNull();
+    expect(uTagged.searchParams.get('qs')).toBe(`${qs}${tag}`);
+    expect(uTagged.searchParams.get('qs')).toHaveLength(19);
+
+    const urlReattached = attachRefTagToUrl(urlWithTag, 'abcdef12');
+    expect(new URL(urlReattached).searchParams.get('qs')).toBe(`${qs}abcdef12`);
+
+    const parsedWithTag = parseUrlParams(uTagged.search);
+    expect(parsedWithTag.qs).toBe(qs);
     expect(parsedWithTag.k).toBe(tag);
     expect(evaluateQrAccess(parsedWithTag, secret, qt + 30)).toBe('ok');
+
+    // 旧式の独立 ?k= パラメータも後方互換として読める
+    const legacyParsed = parseUrlParams(`${new URL(validUrl).search}&k=${tag}`);
+    expect(legacyParsed.k).toBe(tag);
+    expect(evaluateQrAccess(legacyParsed, secret, qt + 30)).toBe('ok');
 
     // パラメータ改ざん -> invalid_sig
     const tamperedSubj = parseUrlParams(
@@ -285,12 +362,17 @@ describe('storage persistence resilience', () => {
         setItem: (k: string, v: string) => {
           store.set(k, v);
         },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
       },
     });
 
     // Cookie がブロックされても localStorage に書ければ true
     expect(saveStudentId('26A1234')).toBe(true);
     expect(loadStudentId()).toBe('26A1234');
+    clearStudentId();
+    expect(loadStudentId()).toBe('');
 
     // localStorage もブロックされている場合は例外を投げず false を返す
     vi.stubGlobal('window', {
@@ -300,9 +382,13 @@ describe('storage persistence resilience', () => {
         setItem: () => {
           throw new Error('QuotaExceededError');
         },
+        removeItem: () => {
+          throw new Error('SecurityError');
+        },
       },
     });
     expect(saveStudentId('26A9999')).toBe(false);
     expect(loadStudentId()).toBe('');
+    expect(() => clearStudentId()).not.toThrow();
   });
 });
