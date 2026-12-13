@@ -87,15 +87,13 @@ export interface StudentMessages {
   qrGateInvalidTitle: string;
   qrGateInvalidBody: string;
   qrGateInvalidHint: string;
+  qrGateResetTitle: string;
+  qrGateResetBody: string;
+  qrGateResetHint: string;
   regTitle: string;
   regDesc: string;
   regSubmitBtn: string;
-  regStorageWarn: string;
-  regLoopHint: string;
-  regFallbackIssueBtn: string;
-  regDoneTitle: string;
-  regDoneSidLabel: string;
-  regDoneDesc: string;
+  regCountdownRemaining: (sec: number) => string;
   editSidBtn: string;
   autoIssuingTitle: string;
 }
@@ -134,7 +132,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     mailtoBtn: 'メール下書きに保存',
     copyTokenBtn: 'クリップボードにコピー',
     submitInstruction:
-      '教員の指示に従ってSF1〜の文字列を所定の箇所に貼り付けてください\n（スクリーンショットではなく文字列を保存して提出してください）',
+      '教員の指示に従ってSF2.〜.SF2の文字列を所定の箇所に貼り付けてください\n（スクリーンショットではなく文字列を保存して提出してください）',
     privacyTitle: '取得する情報とプライバシーについて',
     privacyItem1Label: '取得する情報',
     privacyItem1Body:
@@ -168,25 +166,20 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     qrGateMissingTitle: 'QRコードからアクセスしてください',
     qrGateMissingBody: '出席確認コードの発行には、教員が教室のスクリーン等に投影しているQRコードの読み取りが必要です。',
     qrGateMissingHint: 'ブックマークや履歴から開いている場合は一度閉じ、カメラ等で最新のQRコードを読み直してください。',
-    qrGateExpiredTitle: 'QRコードの有効期限（90秒）が切れています',
-    qrGateExpiredBody: 'このQRコードは表示から90秒以上経過しているため無効になりました。',
+    qrGateExpiredTitle: 'QRコードの有効期限（60秒）が切れています',
+    qrGateExpiredBody: 'このQRコードは表示から60秒以上経過しているため無効になりました。',
     qrGateExpiredHint: 'スクリーンに表示されている最新のQRコードをカメラ等で読み直してから再発行してください。',
     qrGateInvalidTitle: '無効なアクセスURLです',
     qrGateInvalidBody: 'QRコードのパラメータが破損または改変されているため発行できません。',
     qrGateInvalidHint: '教員が提示しているQRコードをカメラ等で直接読み取り直してください。',
-    regTitle: '初回登録：学籍番号を入力してください',
-    regDesc: '学籍番号をブラウザに保存したあと、もう一度QRコードを撮影すると自動で出席コードが発行されます。',
-    regSubmitBtn: '学籍番号を登録する',
-    regStorageWarn:
-      'このブラウザ設定では学籍番号を保存できません。標準の「カメラ」アプリ＋通常のSafari/Chrome（プライベートモードOFF）で開き直すか、下のボタンからこのまま発行してください。',
-    regLoopHint:
-      '※ 何度QRを読んでもこの画面に戻る場合は、コントロールセンターの「コードスキャナー」やプライベートモードを閉じ、標準の「カメラ」アプリ（通常ブラウザ）で読み取ってください。',
-    regFallbackIssueBtn: '保存できない・繰り返す場合はこのまま発行する',
-    regDoneTitle: '入力完了：再び QR コードを撮影してください',
-    regDoneSidLabel: '登録した学籍番号',
-    regDoneDesc:
-      '番号に間違いがなければ、もう一度標準の「カメラ」アプリでスクリーンのQRコードを撮影してください。次回からは読み取るだけで即座に発行されます。',
-    editSidBtn: '学籍番号を修正する',
+    qrGateResetTitle: '学籍番号の登録をリセットしました',
+    qrGateResetBody: '現在のQRコードの有効期限（60秒）が切れていたため、保存していた学籍番号を消去しました。',
+    qrGateResetHint: 'もう一度スクリーンのQRコードを撮影すると、学籍番号の入力画面が開きます。',
+    regTitle: '学籍番号を入力してください',
+    regDesc: '学籍番号を入力して OK を押すと出席コードが発行されます。次回からはQRを読み取るだけで自動発行されます。',
+    regSubmitBtn: 'OK（出席コードを発行する）',
+    regCountdownRemaining: (sec) => `残り ${sec} 秒以内に OK を押してください`,
+    editSidBtn: '学籍番号が違う場合は修正する',
     autoIssuingTitle: '自動発行しています...',
   },
   en: {
@@ -223,7 +216,7 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     mailtoBtn: 'Save to Email Draft',
     copyTokenBtn: 'Copy to Clipboard',
     submitInstruction:
-      'Paste the SF1... text string in the place specified by your instructor.\n(Please submit the text string itself, not a screenshot.)',
+      'Paste the SF2...SF2 text string in the place specified by your instructor.\n(Please submit the text string itself, not a screenshot.)',
     privacyTitle: 'Data Collection & Privacy',
     privacyItem1Label: 'Data collected',
     privacyItem1Body:
@@ -258,25 +251,20 @@ export const STUDENT_MESSAGES: Record<Lang, StudentMessages> = {
     qrGateMissingTitle: 'Please scan the classroom QR code',
     qrGateMissingBody: 'To issue an attendance code, you must open this page by scanning the QR code shown by your instructor.',
     qrGateMissingHint: 'If you opened a bookmark or browser history, close this tab and scan the latest QR code with your camera.',
-    qrGateExpiredTitle: 'This QR code link has expired (90s limit)',
-    qrGateExpiredBody: 'More than 90 seconds have passed since this QR code was generated, so it is no longer valid.',
+    qrGateExpiredTitle: 'This QR code link has expired (60s limit)',
+    qrGateExpiredBody: 'More than 60 seconds have passed since this QR code was generated, so it is no longer valid.',
     qrGateExpiredHint: 'Please scan the latest QR code displayed by your instructor to continue.',
     qrGateInvalidTitle: 'Invalid QR code link',
     qrGateInvalidBody: 'The QR parameters are corrupted or invalid, so issuance is blocked.',
     qrGateInvalidHint: 'Please scan the QR code shown by your instructor again directly.',
-    regTitle: 'First-Time Setup: Enter Your Student ID',
-    regDesc: 'Save your Student ID in this browser first, then scan the classroom QR code again to issue automatically.',
-    regSubmitBtn: 'Register Student ID',
-    regStorageWarn:
-      'This browser cannot save your Student ID (cookies/storage blocked). Please reopen using your standard Camera app + normal Safari/Chrome (Private mode OFF), or issue directly using the button below.',
-    regLoopHint:
-      'Note: If this screen keeps reappearing after scanning, avoid Control Center Code Scanner or Private mode and scan with your standard Camera app in a normal browser.',
-    regFallbackIssueBtn: 'Cannot save / keeps looping? Issue now without saving',
-    regDoneTitle: 'Registered: Please scan the QR code again',
-    regDoneSidLabel: 'Registered Student ID',
-    regDoneDesc:
-      'If this Student ID is correct, scan the QR code on screen once more with your standard Camera app. Next time, scanning alone will issue automatically.',
-    editSidBtn: 'Edit Student ID',
+    qrGateResetTitle: 'Saved Student ID Cleared',
+    qrGateResetBody: 'The QR code expired (60s limit), so your saved Student ID has been cleared.',
+    qrGateResetHint: 'Scan the latest QR code on screen to enter the correct Student ID.',
+    regTitle: 'Enter Your Student ID',
+    regDesc: 'Enter your Student ID and tap OK to issue your attendance code. Next time, scanning the QR code will issue automatically.',
+    regSubmitBtn: 'OK (Issue Attendance Code)',
+    regCountdownRemaining: (sec) => `Tap OK within ${sec}s`,
+    editSidBtn: 'Wrong Student ID? Edit & Re-register',
     autoIssuingTitle: 'Generating fingerprint...',
   },
 };

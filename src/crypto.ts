@@ -157,6 +157,72 @@ export function base64UrlDecode(str: string): Uint8Array {
   return bytes;
 }
 
+const BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+export function base62Encode(bytes: Uint8Array): string {
+  if (bytes.length === 0) return '';
+  let zeros = 0;
+  while (zeros < bytes.length && bytes[zeros] === 0) {
+    zeros++;
+  }
+  let acc = 0n;
+  for (let i = zeros; i < bytes.length; i++) {
+    acc = (acc << 8n) | BigInt(bytes[i]);
+  }
+  let digits = '';
+  while (acc > 0n) {
+    const rem = Number(acc % 62n);
+    digits = BASE62_ALPHABET[rem] + digits;
+    acc /= 62n;
+  }
+  return '0'.repeat(zeros) + digits;
+}
+
+export function base62Decode(str: string): Uint8Array {
+  if (str.length === 0) return new Uint8Array(0);
+  if (!/^[0-9A-Za-z]+$/.test(str)) {
+    throw new Error('Invalid Base62 character');
+  }
+  let zeros = 0;
+  while (zeros < str.length && str[zeros] === '0') {
+    zeros++;
+  }
+  let acc = 0n;
+  for (let i = zeros; i < str.length; i++) {
+    const idx = BASE62_ALPHABET.indexOf(str[i]);
+    if (idx < 0) throw new Error('Invalid Base62 character');
+    acc = acc * 62n + BigInt(idx);
+  }
+  const tail: number[] = [];
+  while (acc > 0n) {
+    tail.push(Number(acc & 0xffn));
+    acc >>= 8n;
+  }
+  tail.reverse();
+  const out = new Uint8Array(zeros + tail.length);
+  out.set(tail, zeros);
+  return out;
+}
+
+export function bytesToHex(bytes: Uint8Array): string {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+export function hexToBytes(hex: string): Uint8Array {
+  if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) {
+    throw new Error('Invalid hex string');
+  }
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
 export function getRandomBytes(length: number): Uint8Array {
   const out = new Uint8Array(length);
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
